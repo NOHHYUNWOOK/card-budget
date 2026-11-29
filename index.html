@@ -602,8 +602,10 @@ td.cat{white-space:nowrap}
 .card-head h2 + .lockslot{margin-left:-4px}
 .limit-head .lbl + .lockslot{margin-left:4px}
 /* 잠긴 패널 — 조회용 UI만 남기고 편집 손잡이는 감춥니다 */
-.locked .catbtn,.locked .hlbtn,.locked .exctag{cursor:default;pointer-events:none}
-.locked .catbtn .car{display:none}
+/* 잠겨 있어도 '분류' 배지는 눌러서 바로 바꿀 수 있습니다 (2026-11-29 사용자 요청). 카드사 배지·하이라이트·미반영은 잠금 유지 */
+.locked .catbtn.cardbtn,.locked .hlbtn,.locked .exctag{cursor:default;pointer-events:none}
+.locked .catbtn.cardbtn .car{display:none}
+.locked td.cat .catbtn{cursor:pointer}
 .locked tbody tr{cursor:default}
 #bankDetailCard.locked #btnBankAdd{display:none}
 /* 잠긴 정산 요약 — disabled 버튼은 흐려지지 않게, 이름은 같은 색으로 그대로 */
@@ -6868,12 +6870,12 @@ $('#table').addEventListener('click', ev=>{
   }
   const b = ev.target.closest('[data-catedit]');
   if (b){
-    if (!lockOpen('cardDetail')) return;          /* 잠금 — 분류·카드사·하이라이트는 조회만 */
-    openCatSheet(b.dataset.catedit); return;
+    /* 잠겨 있어도 분류는 배지를 눌러 바로 바꿉니다 — 시트는 분류만 (2026-11-29 사용자 요청) */
+    openCatSheet(b.dataset.catedit, {catOnly: !lockOpen('cardDetail')}); return;
   }
   const cb = ev.target.closest('[data-cardedit]');
   if (cb){
-    if (!lockOpen('cardDetail')) return;
+    if (!lockOpen('cardDetail')){ toast('잠겨 있습니다 — 카드사는 제목 옆 자물쇠를 열어야 바꿀 수 있습니다'); return; }
     openCatSheet(cb.dataset.cardedit); return;
   }
 });
@@ -6899,15 +6901,17 @@ $('#table').addEventListener('keydown', ev=>{
 
 /* ---------- 거래 한 건의 분류 선택 시트 (선택 · 추가 · 삭제) ---------- */
 let catSheetId = null;
-let bankCatCtx = null;          /* 현금 상세 한 줄의 분류(계좌·항목) 시트 — {month, id, acc} (2026-11-25) */
+let catSheetCatOnly = false;    /* 잠긴 채 연 시트 — 분류만 바꿀 수 있습니다 (2026-11-29) */
+let bankCatCtx = null;          /* 현금 상세 한 줄의 분류(계좌·항목) 시트 — {month, id, acc, catOnly} (2026-11-25) */
 function catSheetRow(){
   return catSheetId ? S.rows.find(r=> r.id === catSheetId) : null;
 }
-function openCatSheet(id){
+function openCatSheet(id, opts){
   const row = S.rows.find(r=> r.id === id);
   if (!row) return;
   bankCatCtx = null;
   catSheetId = id;
+  catSheetCatOnly = !!(opts && opts.catOnly);
   renderCatSheet();
   $('#catSheetBackdrop').classList.add('show');
   document.body.classList.add('catsheet-open');
@@ -6917,10 +6921,11 @@ function closeCatSheet(){
   $('#catSheetBackdrop').classList.remove('show');
   document.body.classList.remove('catsheet-open');
   catSheetId = null;
+  catSheetCatOnly = false;
   bankCatCtx = null;
 }
 function renderCatSheet(){
-  $('#catSheetTitle').textContent = '내역 수정';
+  $('#catSheetTitle').textContent = catSheetCatOnly ? '분류 바꾸기' : '내역 수정';
   const row = catSheetRow();
   if (!row){ closeCatSheet(); return; }
   const counts = new Map();
@@ -6940,7 +6945,7 @@ function renderCatSheet(){
         '<span class="cnt">'+fmt(counts.get(n)||0)+'건</span>'+
         (on ? '<span class="chk" aria-label="지금 분류">✓</span>' : '')+
       '</button>'+
-      (canDel && reg ? '<button type="button" class="delcat" data-delcat="'+esc(n)+'" '+
+      (canDel && reg && !catSheetCatOnly ? '<button type="button" class="delcat" data-delcat="'+esc(n)+'" '+
         'aria-label="'+esc(n)+' 분류 삭제">삭제</button>' : '')+
     '</div>';
   }).join('');
@@ -6959,6 +6964,14 @@ function renderCatSheet(){
         'title="'+esc(shortCard(c))+'로 바꾸기">'+
         '<span class="dot" style="background:'+cardColor(c)+'"></span>'+esc(shortCard(c))+'</button>';
     }).join('') + '</div>';
+  /* 잠긴 채 연 시트 — 분류만 고르고 바꿀 수 있습니다 (2026-11-29 사용자 요청) */
+  if (catSheetCatOnly){
+    $('#catSheetBody').innerHTML =
+      '<div class="sec-title">분류 고르기</div>'+
+      '<div class="catopts">'+ opts + noneRow +'</div>'+
+      '<p class="tiny">지금은 잠겨 있습니다 — <b>분류만</b> 바꿀 수 있습니다. 금액·가맹점·카드사·결제예정·삭제는 제목 옆 <b>자물쇠</b>를 열어야 합니다.</p>';
+    return;
+  }
   $('#catSheetBody').innerHTML =
     cardRow +
     '<div class="sec-title" style="margin-top:14px">분류 고르기</div>'+
@@ -7032,6 +7045,9 @@ function assignCatToSheetRow(name){
 }
 $('#catSheetBody').addEventListener('click', ev=>{
   if (bankCatCtx){ bankCatSheetClick(ev); return; }
+  /* 잠긴 채 연 시트는 분류 고르기만 — 카드사·분류 추가·삭제·결제예정·거래 삭제는 막아 둡니다 */
+  if (catSheetCatOnly && (ev.target.closest('[data-pickcard]') || ev.target.closest('[data-rowdel]') ||
+      ev.target.closest('[data-excsheet]') || ev.target.closest('[data-delcat]') || ev.target.closest('#catSheetAdd'))) return;
   const exs = ev.target.closest('[data-excsheet]');
   if (exs){ toggleRowExcluded(exs.dataset.excsheet); renderCatSheet(); return; }
   const cd = ev.target.closest('[data-pickcard]');
@@ -12478,12 +12494,14 @@ function bankCatSheetHtml(){
     '<button type="button" class="accopt' + (a === acc ? ' on' : '') + '" data-baccpick="' + esc(a) + '" title="' + esc(a) + '의 항목 보기">' +
       '<span class="dot" style="background:' + bankAccColor(a) + '"></span>' + esc(a) + '</button>').join('');
   return '<div class="bcatsheet">' +
-    '<div class="sec-title">계좌</div>' +
-    '<div class="accpick">' + accChips + '</div>' +
+    (ctx.catOnly ? '' :
+      '<div class="sec-title">계좌</div>' +
+      '<div class="accpick">' + accChips + '</div>') +
     group('수입 항목', 'in', ins) +
     group('지출 항목', 'out', outs) +
     group('계좌이동 · 모으기 이체', 'tr', trs) +
     '<p class="note">분류를 고르면 이 줄이 <b>' + esc(acc) + '</b>의 그 항목으로 옮겨집니다 — 금액·날짜·내용은 그대로이고, 계좌내역과 전체 요약·도넛이 바로 다시 계산됩니다.</p>' +
+    (ctx.catOnly ? '<p class="note">지금은 잠겨 있습니다 — <b>분류만</b> 바꿀 수 있고, 계좌·금액·내용·삭제는 제목 옆 <b>자물쇠</b>를 열어야 합니다.</p>' : '') +
   '</div>';
 }
 function openBankCatSheet(id){
@@ -12492,8 +12510,8 @@ function openBankCatSheet(id){
   const d = BANK.months[month];
   const row = d && (d.rows || []).find(r=> r.id === id);
   if (!row) return;
-  if (!BEDITMODE){ toast('잠겨 있습니다 — 제목 옆 자물쇠를 열면 분류를 바꿀 수 있습니다'); return; }
-  bankCatCtx = {month: month, id: id, acc: row.account};
+  /* 잠겨 있어도 분류(항목)는 바로 바꿉니다 — 잠긴 채면 계좌는 그대로 두고 항목만 (2026-11-29 사용자 요청) */
+  bankCatCtx = {month: month, id: id, acc: row.account, catOnly: !BEDITMODE};
   catSheetId = null;
   $('#catSheetTitle').textContent = '분류 바꾸기';
   $('#catSheetSub').textContent = (row.name || row.item) + ' · ' + bankAmountCell(row) + (row.date ? ' · ' + dMD(row.date) : '') +
@@ -13980,8 +13998,9 @@ $('#bankDetailCard').addEventListener('click', ev=>{
   const bcat = ev.target.closest('[data-bcat]');
   if (bcat){ openBankCatSheet(bcat.dataset.bcat); return; }
   if (!BEDITMODE){
+    /* 잠겨 있을 때는 수정 창을 열지 않습니다 — 분류만 위의 분류 배지로 바꿉니다 (2026-11-29) */
     const tr = ev.target.closest('tbody tr[data-id]');
-    if (tr && tr.dataset.id) openBankRowEdit(tr.dataset.id);
+    if (tr && tr.dataset.id) toast('잠겨 있습니다 — 분류는 분류 배지를 눌러 바꾸고, 금액·내용은 자물쇠를 열어 주세요');
     return;
   }
   if (ev.target.closest('[data-bgrip]')) return;
