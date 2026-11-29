@@ -1989,6 +1989,106 @@ body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view
 .stk-syncnote b{color:var(--ink2);font-weight:750}
 .stk-dot{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(255,255,255,.9),0 1px 4px rgba(16,24,40,.25);pointer-events:none}
 
+
+/* ===================== 🏃 러닝 탭 (2026-11-29) ===================== */
+/* 달력·기간 같은 날짜 개념이 있어 상단 기간 필터·바로가기는 이 탭에서만 숨깁니다 */
+body[data-view="run"] #monthSeg,body[data-view="run"] #jumpNav{display:none!important}
+body[data-view="run"] #btnCardCfg,body[data-view="run"] #btnAccCfg,body[data-view="run"] #btnStockCfg{display:none!important}
+body[data-view="run"] .cv-card,body[data-view="run"] .cv-bank,body[data-view="run"] .cv-stock,body[data-view="run"] .cv-settle{display:none!important}
+body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="stock"] .cv-run,body[data-view="settle"] .cv-run{display:none!important}
+
+.run-bar{display:flex;flex-direction:column;gap:10px;padding:2px 0 0}
+.run-perseg{display:inline-flex;background:#e7eaf1;border-radius:12px;padding:3px;gap:2px;align-self:flex-start;max-width:100%}
+.run-perseg button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-size:13px;font-weight:750;color:#5b6473;transition:.15s}
+.run-perseg button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(16,24,40,.14)}
+.run-range{font-size:11.5px;font-weight:650;color:var(--ink2)}
+
+.run-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px}
+.run-kpi{display:flex;flex-direction:column;gap:1px;min-width:0;padding-left:10px;border-left:1px solid var(--line2)}
+.run-kpi:first-child{padding-left:0;border-left:0}
+.run-kpi .k{font-size:11.5px;font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-kpi .v{font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1.16;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-kpi .v small{font-size:11.5px;font-weight:700;color:var(--ink2);margin-left:2px;letter-spacing:0}
+.run-kpi .s{font-size:10.5px;font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){
+  .run-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;padding:12px 14px}
+  .run-kpi{padding-left:9px}
+  .run-kpi:nth-child(odd){padding-left:0;border-left:0}
+  .run-kpi .v{font-size:21px}
+  .run-perseg{width:100%}
+  .run-perseg button{flex:1;padding:7px 4px;justify-content:center}
+}
+
+/* --- PB 타일 --- */
+.run-pb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:12px 16px 16px}
+.run-pbt{background:#f8f9fc;border:1px solid #eceff5;border-radius:13px;padding:10px 11px;min-width:0}
+.run-pbt .k{font-size:11px;font-weight:750;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-pbt .v{font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-pbt .v small{font-size:11px;font-weight:700;color:var(--ink2);margin-left:2px;letter-spacing:0}
+.run-pbt .s{font-size:10.5px;font-weight:600;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:860px){ .run-pb{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:400px){
+  .run-pb{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px 14px}
+  .run-pbt{padding:9px 10px}
+  .run-pbt .v{font-size:18px}
+}
+
+/* --- 달력 --- */
+.run-calnav{display:inline-flex;align-items:center;gap:4px;margin-left:auto}
+.run-calnav button{border:1px solid var(--line);background:#fff;border-radius:9px;min-width:28px;height:28px;padding:0 6px;
+  font-size:14px;font-weight:800;color:var(--ink2);line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.run-calnav button:hover{background:#f4f6fa}
+.run-calnav .run-calt{font-size:13px;font-weight:800;color:var(--ink);min-width:96px;text-align:center;font-variant-numeric:tabular-nums}
+.run-calnav .run-calpick{position:relative;overflow:hidden;font-size:13px}
+.run-calnav .run-calpick select{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;cursor:pointer}
+.run-calnav button:disabled{opacity:.35}
+.run-calwrap{padding:10px 16px 4px}
+.run-calhead,.run-cal{max-width:560px;margin-left:auto;margin-right:auto}
+.run-calhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 0 4px}
+.run-calhead span{text-align:center;font-size:10.5px;font-weight:750;color:var(--ink2)}
+.run-calhead span.sun{color:#dc2626}
+.run-calhead span.sat{color:#2563eb}
+.run-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.run-cell{position:relative;border:1px solid transparent;background:transparent;border-radius:10px;min-height:46px;padding:4px 3px 3px;
+  display:flex;flex-direction:column;align-items:center;gap:1px;font-variant-numeric:tabular-nums;transition:.12s}
+.run-cell.empty{visibility:hidden}
+.run-cell .d{font-size:11.5px;font-weight:700;color:var(--ink2);line-height:1.1}
+.run-cell .m{font-size:9.5px;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.run-cell.has{background:#eaf1ff;border-color:#d7e3ff}
+.run-cell.has.l2{background:#d5e3ff;border-color:#bfd3ff}
+.run-cell.has.l3{background:#b9cffd;border-color:#a3c0fb}
+.run-cell.has.l4{background:#8fb2f7;border-color:#7aa3f4}
+.run-cell.has.l4 .d,.run-cell.has.l3 .m{color:#0b2f6b}
+.run-cell.has .d{color:#1d4ed8;font-weight:800}
+.run-cell.today{box-shadow:inset 0 0 0 2px #1d4ed8}
+.run-cell.on{border-color:#1d4ed8;box-shadow:0 0 0 2px rgba(47,111,237,.18)}
+.run-cell:not(.empty):hover{background:#eef2fb}
+.run-calday{padding:2px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.run-calday:empty{display:none}
+.run-dayrow{display:flex;align-items:center;gap:8px;background:#f8f9fc;border:1px solid #eceff5;border-radius:11px;padding:8px 11px}
+.run-dayrow .t{font-size:12.5px;font-weight:750;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-dayrow .n{font-size:11.5px;font-weight:650;color:var(--ink2);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+.run-daynone{font-size:12px;font-weight:600;color:var(--ink2);padding:2px 1px 4px}
+
+/* --- 칩 줄 + 차트 --- */
+.run-chiprow{display:flex;gap:5px;flex-wrap:wrap;padding:10px 16px 0}
+.run-chiprow.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.run-chiprow.scroll::-webkit-scrollbar{display:none}
+.run-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.run-chip:hover{border-color:#cfd8e6;background:#f8fafc}
+.run-chip.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.run-chip.sub{padding:4px 9px;font-size:11.5px}
+.run-chip.sub.on{background:#eaf1ff;border-color:#c9d9fb;color:#1d4ed8}
+.run-plot{padding:8px 10px 14px;min-height:120px}
+.run-plot svg{display:block}
+.run-empty{padding:22px 16px;text-align:center;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.run-chartval{display:flex;align-items:baseline;gap:8px;padding:2px 16px 0;flex-wrap:wrap}
+.run-chartval .b{font-size:21px;font-weight:800;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
+.run-chartval .b small{font-size:11.5px;font-weight:700;color:var(--ink2);margin-left:2px;letter-spacing:0}
+.run-chartval .c{font-size:11.5px;font-weight:650;color:var(--ink2)}
+.run-note{padding:0 16px 12px;font-size:11px;font-weight:600;color:var(--ink2);line-height:1.5}
+
 </style>
 <script>
 /* 화면 잠금 — 본문이 그려지기 전에 잠금 상태를 먼저 가립다 (2026-11-26, PC까지).
@@ -2040,6 +2140,7 @@ body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view
       <button type="button" data-view="card" role="tab" aria-selected="true"><span class="em" aria-hidden="true">💳</span>카드</button>
       <button type="button" data-view="bank" role="tab" aria-selected="false"><span class="em" aria-hidden="true">🏦</span>현금</button>
       <button type="button" data-view="stock" role="tab" aria-selected="false"><span class="em" aria-hidden="true">📈</span>주식</button>
+      <button type="button" data-view="run" role="tab" aria-selected="false"><span class="em" aria-hidden="true">🏃</span>러닝</button>
     </nav>
     <div class="topbar-tools">
       <div class="seg" id="monthSeg" role="group" aria-label="월별 보기"></div>
@@ -2464,6 +2565,60 @@ body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view
       </section>
     </div>
   </div>
+  <!-- ===================== 🏃 러닝 (2026-11-29) =====================
+       가민 커넥트(Forerunner 265) 러닝 기록은 비공개 저장소 data/running.json 에서 🔄 동기화로 받아옵니다.
+       공개 저장소·공개 페이지에는 개인 러닝 자료를 넣지 않습니다. -->
+  <section class="cv-run run-bar" aria-label="러닝 기간 선택과 요약">
+    <nav class="run-perseg" id="runPeriod" role="group" aria-label="요약 기간">
+      <button type="button" data-run-period="day" class="on" aria-selected="true">일별</button>
+      <button type="button" data-run-period="week" aria-selected="false">주별</button>
+      <button type="button" data-run-period="month" aria-selected="false">월별</button>
+      <button type="button" data-run-period="year" aria-selected="false">연별</button>
+    </nav>
+    <div class="run-range" id="runRange">가민 자료를 불러오는 중…</div>
+    <div class="run-kpis" id="runKpis"></div>
+  </section>
+
+  <section class="card cv-run" id="runPbCard" aria-label="퍼스널 베스트">
+    <div class="card-head"><h2>🏆 퍼스널 베스트 (PB)</h2><span class="hint" id="runPbHint">가민 개인 기록</span></div>
+    <div class="run-pb" id="runPb"></div>
+  </section>
+
+  <section class="card cv-run" id="runCalCard" aria-label="러닝 달력">
+    <div class="card-head">
+      <h2>📅 러닝 달력</h2>
+      <div class="run-calnav">
+        <button type="button" id="runCalPrev" aria-label="지난 달">‹</button>
+        <span class="run-calt" id="runCalTitle">—</span>
+        <button type="button" id="runCalNext" aria-label="다음 달">›</button>
+        <button type="button" class="run-calpick" id="runCalPick" aria-label="달 선택">📅
+          <select id="runCalMonth" aria-label="볼 달 고르기"></select>
+        </button>
+      </div>
+    </div>
+    <div class="run-calwrap">
+      <div class="run-range" id="runCalHint" style="padding:0 0 6px"></div>
+      <div class="run-calhead"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+      <div class="run-cal" id="runCal"></div>
+    </div>
+    <div class="run-calday" id="runCalDay"></div>
+  </section>
+
+  <section class="card cv-run" id="runMainCard" aria-label="주요 관심사 차트">
+    <div class="card-head"><h2>📊 주요 관심사</h2><span class="hint" id="runMainHint">평균 페이스 · 월별</span></div>
+    <div class="run-chiprow" id="runMainMetrics"></div>
+    <div class="run-chiprow" id="runMainGran"></div>
+    <div class="run-chartval" id="runMainVal"></div>
+    <div class="run-plot" id="runMainPlot"></div>
+  </section>
+
+  <section class="card cv-run" id="runDetailCard" aria-label="세부 지표 차트">
+    <div class="card-head"><h2>🔬 그 외 세부 지표</h2><span class="hint" id="runDetailHint">월별 평균</span></div>
+    <div class="run-chiprow scroll" id="runDetailMetrics"></div>
+    <div class="run-chartval" id="runDetailVal"></div>
+    <div class="run-plot" id="runDetailPlot"></div>
+    <div class="run-note" id="runDetailNote"></div>
+  </section>
 </main>
 
 <footer class="pagefoot">
@@ -8959,6 +9114,7 @@ function normalizeRow(raw){
   };
 }
 function mergePayload(payload, stats){
+  if (payload && payload.kind === 'running') return;   /* 🏃 러닝 자료는 거래가 아닙니다 (2026-11-29) */
   const rows = Array.isArray(payload) ? payload : (payload && payload.rows) || [];
   const matched = new Set();               /* 서버 파일에도 있는 이 기기 줄 — 정리 때 살립니다 */
   const tombs = tombSet();                 /* 이 기기에서 지웠거나 고쳐서 더 이상 없는 건 */
@@ -9104,6 +9260,7 @@ async function runSync(quiet){
     }
     /* 주식 자료(data/stocks.json)도 같은 때 받아옵니다 (2026-11-27) */
     if (g && SYNC.token){ try { await stkRemotePull(); } catch(e){} }
+    if (g && SYNC.token){ try { await runRemotePull(); } catch(e){} }   /* 🏃 러닝 자료 (2026-11-29) */
     /* 3) 병합이 끝난 이 기기 상태를 올립니다 — 아직 못 올린 편집과 새로 받은 내용이 함께 저장되게 */
     let uploadErr = '';
     if (g && SYNC.token){
@@ -11316,7 +11473,7 @@ function renderJumpNav(){
     '<button type="button" data-jump="' + x[0] + '">' + x[1] + '</button>').join('');
 }
 function setView(v, quiet){
-  if (v !== 'bank' && v !== 'settle' && v !== 'stock') v = 'card';
+  if (v !== 'bank' && v !== 'settle' && v !== 'stock' && v !== 'run') v = 'card';
   const changed = v !== VIEW;
   VIEW = v;
   S.ui.view = v;
@@ -11328,7 +11485,7 @@ function setView(v, quiet){
   });
   if (changed) SCSEL.clear();   /* 탭을 옮기면 정산 요약 선택도 비웁니다 */
   /* 이 탭에 없는 달을 보고 있었다면 이 탭의 달로 맞춥니다 — 연도 전체('YYYY')·전체('all')는 그대로 둡니다 */
-  if (v !== 'card' && v !== 'stock' && isMonthSel(F.month)){
+  if (v !== 'card' && v !== 'stock' && v !== 'run' && isMonthSel(F.month)){
     const ms = viewMonths();
     if (ms.indexOf(F.month) < 0){
       F.month = (ms.indexOf(AUTO_MONTH) >= 0) ? AUTO_MONTH : (ms.length ? ms[ms.length - 1] : AUTO_MONTH);
@@ -11346,6 +11503,7 @@ function setView(v, quiet){
   if (changed && !quiet) window.scrollTo(0, 0);
   if (typeof stkTimerSet === 'function') stkTimerSet();
   if (v === 'stock' && typeof stkEnterTab === 'function') stkEnterTab();
+  if (v === 'run' && typeof runRender === 'function') runRender();   /* 🏃 러닝 탭 (2026-11-29) */
 }
 
 /* ---------------- 현금 화면 ---------------- */
@@ -15399,6 +15557,598 @@ function stkBind(){
   stkCfgBind();
 }
 
+/* ===================== 🏃 러닝 탭 (2026-11-29) =====================
+   자료: 비공개 저장소 data/running.json (가민 커넥트 Forerunner 265 · 활동 목록 CSV + 개인 기록)
+   · 읽기 전용 — 이 탭은 편집하지 않고 🔄 동기화가 받아온 값을 그립니다.
+   · 공개 저장소에는 개인 러닝 자료를 넣지 않습니다. */
+const RUN_KEY = 'cardLedger.running.v1';
+const RUN_UI_KEY = 'cardLedger.running.ui.v1';
+let RUN = {runs: [], pb: {}, updatedAt: '', count: 0, period: {}, totals: {}};
+let RUN_UI = {period: 'day', mainMetric: 'pace', mainGran: 'month', detail: 'cad', calMonth: '', day: ''};
+
+const RUN_METRICS = [
+  ['pace', '평균 페이스', '#2f6fed'],
+  ['hr', '평균 심박수', '#e5484d'],
+  ['km', '총 거리', '#12a150'],
+  ['sec', '총 시간', '#7c5cf0']
+];
+const RUN_DETAILS = [
+  ['cad', '케이던스', 'spm', '#2f6fed'],
+  ['stride', '보폭', 'm', '#12a150'],
+  ['vo', '상하 진동', 'cm', '#7c5cf0'],
+  ['gct', '지면 접촉 시간', 'ms', '#e5484d'],
+  ['pwr', '파워', 'W', '#f59e0b'],
+  ['elev', '고도 상승', 'm', '#0891b2'],
+  ['cal', '칼로리', 'kcal', '#db2777'],
+  ['te', '훈련 효과', '유산소', '#16a34a']
+];
+const RUN_SUM_DETAIL = {elev: 1, cal: 1};   /* 합계로 보는 지표 */
+
+/* ---------- 값 서식 ---------- */
+function runPad2(n){ return (n < 10 ? '0' : '') + n; }
+function runYmd(d){ return d.getFullYear() + '-' + runPad2(d.getMonth() + 1) + '-' + runPad2(d.getDate()); }
+function runParseDay(s){
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function runToday(){ const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function runFmtPace(sec){
+  if (sec == null || !isFinite(sec) || sec <= 0) return '—';
+  const s = Math.round(sec);
+  return Math.floor(s / 60) + ':' + runPad2(s % 60);
+}
+function runFmtDur(sec){
+  if (sec == null || !isFinite(sec)) return '—';
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return h ? h + ':' + runPad2(m) + ':' + runPad2(ss) : m + ':' + runPad2(ss);
+}
+function runFmtDurShort(sec){
+  if (sec == null || !isFinite(sec)) return '—';
+  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  return h ? h + '시간 ' + m + '분' : m + '분';
+}
+function runFmtHm(sec){
+  if (sec == null || !isFinite(sec)) return '—';
+  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  return h + ':' + runPad2(m >= 60 ? 59 : m);
+}
+function runFmtKm(km, dec){
+  if (km == null || !isFinite(km)) return '—';
+  return km.toFixed(dec == null ? 2 : dec);
+}
+function runFmtMd(s){ const d = runParseDay(s); return d ? (d.getMonth() + 1) + '.' + d.getDate() : ''; }
+function runFmtDate(s){ const d = runParseDay(s); return d ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : '—'; }
+
+/* ---------- 저장·불러오기 ---------- */
+function runLoad(){
+  try {
+    const j = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+    if (j && Array.isArray(j.runs)) RUN = j;
+  } catch(e){}
+  try {
+    const u = JSON.parse(localStorage.getItem(RUN_UI_KEY) || 'null');
+    if (u && typeof u === 'object') RUN_UI = Object.assign(RUN_UI, u);
+  } catch(e){}
+}
+function runSave(){ try { localStorage.setItem(RUN_KEY, JSON.stringify(RUN)); } catch(e){} }
+function runSaveUi(){ try { localStorage.setItem(RUN_UI_KEY, JSON.stringify(RUN_UI)); } catch(e){} }
+function runPath(g){ return (g.dir ? g.dir + '/' : '') + 'running.json'; }
+
+/* 🔄 동기화할 때 비공개 저장소에서 러닝 자료를 받아옵니다 (읽기 전용) */
+async function runRemotePull(){
+  const g = ghParse(); if (!g) return false;
+  try {
+    const f = await ghGetFileObj(runPath(g));
+    if (!f || !f.json || !Array.isArray(f.json.runs)) return false;
+    const rT = Date.parse(f.json.updatedAt || '') || 0;
+    const lT = Date.parse(RUN.updatedAt || '') || 0;
+    if (rT >= lT){ RUN = f.json; runSave(); if (VIEW === 'run') runRender(); return true; }
+  } catch(e){}
+  return false;
+}
+
+/* ---------- 집계 ---------- */
+function runAll(){
+  return (RUN.runs || []).filter(r=> r && r.date).slice().sort((a,b)=> (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+}
+function runInRange(from, to){
+  return runAll().filter(r=>{
+    const d = runParseDay(r.date); if (!d) return false;
+    return (!from || d >= from) && (!to || d <= to);
+  });
+}
+function runStats(list){
+  let km = 0, sec = 0, hrSec = 0, hrTot = 0, n = 0;
+  list.forEach(r=>{
+    const k = +r.km || 0, s = +r.sec || 0;
+    km += k; sec += s; n++;
+    if (r.hr && s){ hrSec += s; hrTot += (+r.hr) * s; }
+  });
+  return {n: n, km: km, sec: sec, pace: km > 0 ? sec / km : null, hr: hrSec ? hrTot / hrSec : null};
+}
+function runWindow(period){
+  const to = runToday(), from = new Date(to);
+  if (period === 'week'){ from.setDate(from.getDate() - 83); return {from, to}; }
+  if (period === 'month'){ from.setFullYear(from.getFullYear() - 1); from.setDate(from.getDate() + 1); return {from, to}; }
+  if (period === 'year') return {from: null, to};
+  from.setDate(from.getDate() - 29);
+  return {from, to};
+}
+/* 단위별 묶음 — day: 최근 30일 / week: 최근 12주 / month: 최근 12개월 / year: 전체 연도 */
+function runAgg(unit){
+  const today = runToday(), out = [];
+  if (unit === 'day'){
+    const map = new Map();
+    runAll().forEach(r=>{
+      const cur = map.get(r.date) || {km: 0, sec: 0, hrSec: 0, hrTot: 0, n: 0};
+      cur.km += +r.km || 0; cur.sec += +r.sec || 0; cur.n++;
+      if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
+      map.set(r.date, cur);
+    });
+    for (let i = 29; i >= 0; i--){
+      const d = new Date(today); d.setDate(d.getDate() - i);
+      const key = runYmd(d), v = map.get(key);
+      out.push(runBucket(key, (d.getMonth() + 1) + '/' + d.getDate(), v, d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일'));
+    }
+    return out;
+  }
+  if (unit === 'week'){
+    const map = new Map();
+    runAll().forEach(r=>{
+      const d = runParseDay(r.date); if (!d) return;
+      const ws = new Date(d); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));   /* 월요일 시작 */
+      const key = runYmd(ws);
+      const cur = map.get(key) || {km: 0, sec: 0, hrSec: 0, hrTot: 0, n: 0};
+      cur.km += +r.km || 0; cur.sec += +r.sec || 0; cur.n++;
+      if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
+      map.set(key, cur);
+    });
+    const start = new Date(today); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    for (let i = 11; i >= 0; i--){
+      const d = new Date(start); d.setDate(d.getDate() - i * 7);
+      const key = runYmd(d), v = map.get(key);
+      out.push(runBucket(key, (d.getMonth() + 1) + '/' + d.getDate(), v, (d.getMonth() + 1) + '월 ' + d.getDate() + '일 주'));
+    }
+    return out;
+  }
+  if (unit === 'month'){
+    const map = new Map();
+    runAll().forEach(r=>{
+      const key = String(r.date).slice(0, 7);
+      const cur = map.get(key) || {km: 0, sec: 0, hrSec: 0, hrTot: 0, n: 0};
+      cur.km += +r.km || 0; cur.sec += +r.sec || 0; cur.n++;
+      if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
+      map.set(key, cur);
+    });
+    for (let i = 11; i >= 0; i--){
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const key = d.getFullYear() + '-' + runPad2(d.getMonth() + 1);
+      out.push(runBucket(key, (d.getMonth() + 1) + '월', map.get(key), d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월'));
+    }
+    return out;
+  }
+  /* year */
+  const map = new Map();
+  runAll().forEach(r=>{
+    const key = String(r.date).slice(0, 4);
+    const cur = map.get(key) || {km: 0, sec: 0, hrSec: 0, hrTot: 0, n: 0};
+    cur.km += +r.km || 0; cur.sec += +r.sec || 0; cur.n++;
+    if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
+    map.set(key, cur);
+  });
+  const keys = Array.from(map.keys()).sort();
+  keys.forEach(k=> out.push(runBucket(k, k + '년', map.get(k), k + '년')));
+  return out;
+}
+function runBucket(key, label, v, full){
+  if (!v) return {key: key, label: label, full: full, km: 0, sec: 0, n: 0, pace: null, hr: null};
+  return {key: key, label: label, full: full, km: v.km, sec: v.sec, n: v.n,
+          pace: v.km > 0 ? v.sec / v.km : null, hr: v.hrSec ? v.hrTot / v.hrSec : null};
+}
+
+/* ---------- 요약(1) ---------- */
+function runSummaryRender(){
+  const el = $('#runKpis'), rg = $('#runRange');
+  const all = runAll();
+  if (!all.length){
+    if (el) el.innerHTML = '<div class="run-empty" style="grid-column:1/-1">가민 러닝 자료가 아직 없습니다 — 위 🔄 를 눌러 주세요.</div>';
+    if (rg) rg.textContent = '가민 커넥트 자료 없음';
+    return;
+  }
+  const w = runWindow(RUN_UI.period);
+  const list = runInRange(w.from, w.to);
+  const st = runStats(list);
+  const rangeTxt = RUN_UI.period === 'year'
+    ? '전체 ' + all[0].date + ' ~ ' + all[all.length - 1].date
+    : '최근 ' + (RUN_UI.period === 'day' ? '30일' : RUN_UI.period === 'week' ? '12주' : '12개월') + ' · ' + runYmd(w.from) + ' ~ ' + runYmd(w.to);
+  if (rg) rg.textContent = rangeTxt + ' · ' + st.n + '회';
+  if (!el) return;
+  const tiles = [
+    ['평균 심박수', st.hr ? Math.round(st.hr) : '—', 'bpm', st.n ? st.n + '회 기준' : '기록 없음'],
+    ['평균 페이스', st.pace ? runFmtPace(st.pace) : '—', '/km', st.km ? runFmtKm(st.km, 1) + ' km 기준' : '기록 없음'],
+    ['총 거리', st.km ? runFmtKm(st.km, 1) : '0', 'km', st.n ? '러닝 ' + st.n + '회' : '기록 없음'],
+    ['총 시간', st.sec ? runFmtHm(st.sec) : '0:00', '', st.sec ? runFmtDurShort(st.sec) : '기록 없음']
+  ];
+  el.innerHTML = tiles.map(t=>
+    '<div class="run-kpi"><span class="k">' + t[0] + '</span>' +
+    '<span class="v">' + t[1] + (t[2] ? '<small>' + t[2] + '</small>' : '') + '</span>' +
+    '<span class="s">' + t[3] + '</span></div>').join('');
+}
+
+/* ---------- PB(2) ---------- */
+function runPbRender(){
+  const el = $('#runPb'), hint = $('#runPbHint');
+  if (!el) return;
+  const pb = RUN.pb || {};
+  if (!pb.km5 && !pb.km10){
+    el.innerHTML = '<div class="run-empty" style="grid-column:1/-1">퍼스널 베스트를 아직 받지 못했습니다.</div>';
+    return;
+  }
+  const item = (k, v, u, s) => '<div class="run-pbt"><div class="k">' + k + '</div>' +
+    '<div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><div class="s">' + s + '</div></div>';
+  let html = '';
+  if (pb.km5) html += item('5 km', pb.km5.time, '', pb.km5.pace + ' /km · ' + runFmtDate(pb.km5.date));
+  if (pb.km10) html += item('10 km', pb.km10.time, '', pb.km10.pace + ' /km · ' + runFmtDate(pb.km10.date));
+  if (pb.mile) html += item('최고 기록', pb.mile.time, '', '1 mi · ' + runFmtDate(pb.mile.date));
+  if (pb.lap) html += item('최고 랩 페이스', runFmtPace(pb.lap.paceSec), '/km', '1 km 최고 · ' + runFmtDate(pb.lap.date));
+  if (pb.longest) html += item('최장 거리', runFmtKm(pb.longest.km, 2), 'km', runFmtDate(pb.longest.date));
+  el.innerHTML = html;
+  if (hint) hint.textContent = '가민 개인 기록' + (RUN.updatedAt ? ' · ' + String(RUN.updatedAt).slice(0, 10) : '');
+}
+
+/* ---------- 달력(3) ---------- */
+function runMonthKeys(){
+  const all = runAll();
+  if (!all.length) return [runYmd(runToday()).slice(0, 7)];
+  const first = String(all[0].date).slice(0, 7), last = String(all[all.length - 1].date).slice(0, 7);
+  const out = [];
+  let y = +last.slice(0, 4), m = +last.slice(5, 7);
+  for (let i = 0; i < 240; i++){
+    const key = y + '-' + runPad2(m);
+    out.push(key);
+    if (key <= first) break;
+    m--; if (m < 1){ m = 12; y--; }
+  }
+  return out;
+}
+function runCalRender(){
+  const box = $('#runCal'), title = $('#runCalTitle'), sel = $('#runCalMonth'), dayBox = $('#runCalDay');
+  if (!box) return;
+  const all = runAll();
+  const keys = runMonthKeys();
+  if (!RUN_UI.calMonth || keys.indexOf(RUN_UI.calMonth) < 0) RUN_UI.calMonth = keys[0];
+  const [y, m] = RUN_UI.calMonth.split('-').map(Number);
+  if (title) title.textContent = y + '년 ' + m + '월';
+  if (sel){
+    sel.innerHTML = keys.map(k=>{
+      const yy = k.slice(0, 4), mm = +k.slice(5, 7);
+      return '<option value="' + k + '"' + (k === RUN_UI.calMonth ? ' selected' : '') + '>' + yy + '년 ' + mm + '월</option>';
+    }).join('');
+  }
+  const first = new Date(y, m - 1, 1), last = new Date(y, m, 0);
+  const lead = first.getDay(), days = last.getDate();
+  const byDay = new Map();
+  all.forEach(r=>{
+    if (String(r.date).slice(0, 7) !== RUN_UI.calMonth) return;
+    const cur = byDay.get(r.date) || {km: 0, n: 0};
+    cur.km += +r.km || 0; cur.n++;
+    byDay.set(r.date, cur);
+  });
+  const todayKey = runYmd(runToday());
+  let html = '';
+  for (let i = 0; i < lead; i++) html += '<div class="run-cell empty"></div>';
+  for (let d = 1; d <= days; d++){
+    const key = y + '-' + runPad2(m) + '-' + runPad2(d), v = byDay.get(key);
+    const lv = !v ? '' : (v.km >= 8 ? ' l4' : v.km >= 5 ? ' l3' : v.km >= 3 ? ' l2' : '');
+    const cls = 'run-cell' + (v ? ' has' + lv : '') + (key === todayKey ? ' today' : '') + (key === RUN_UI.day ? ' on' : '');
+    html += '<button type="button" class="' + cls + '" data-run-day="' + key + '"' +
+      ' aria-label="' + (m + '월 ' + d + '일' + (v ? ' · 러닝 ' + v.n + '회 ' + runFmtKm(v.km, 1) + 'km' : ' · 기록 없음')) + '">' +
+      '<span class="d">' + d + '</span>' + (v ? '<span class="m">' + runFmtKm(v.km, 1) + '</span>' : '') + '</button>';
+  }
+  box.innerHTML = html;
+  const prev = $('#runCalPrev'), next = $('#runCalNext');
+  if (prev) prev.disabled = keys.indexOf(RUN_UI.calMonth) >= keys.length - 1;
+  if (next) next.disabled = keys.indexOf(RUN_UI.calMonth) <= 0;
+  /* 그 달 합계 */
+  const monthRuns = all.filter(r=> String(r.date).slice(0, 7) === RUN_UI.calMonth);
+  const mst = runStats(monthRuns);
+  const hint = $('#runCalHint');
+  if (hint) hint.textContent = monthRuns.length ? mst.n + '회 · ' + runFmtKm(mst.km, 1) + ' km' : '기록 없음';
+  /* 고른 날 */
+  if (!dayBox) return;
+  if (!RUN_UI.day || RUN_UI.day.slice(0, 7) !== RUN_UI.calMonth){
+    dayBox.innerHTML = '';
+    return;
+  }
+  const dayRuns = all.filter(r=> r.date === RUN_UI.day);
+  if (!dayRuns.length){
+    dayBox.innerHTML = '<div class="run-daynone">' + runFmtDate(RUN_UI.day) + ' — 러닝 기록이 없습니다.</div>';
+    return;
+  }
+  dayBox.innerHTML = dayRuns.map(r=>{
+    const bits = [runFmtKm(r.km) + ' km', runFmtDur(r.sec), runFmtPace(r.pace) + ' /km'];
+    if (r.hr) bits.push(Math.round(r.hr) + ' bpm');
+    return '<div class="run-dayrow"><span class="t">' + esc(r.title || r.type || '러닝') + (r.time ? ' · ' + r.time : '') + '</span>' +
+      '<span class="n">' + bits.join(' · ') + '</span></div>';
+  }).join('');
+}
+
+/* ---------- 차트 ---------- */
+function runNiceStep(v){
+  const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
+  for (const s of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]){ if (v <= pow * s) return pow * s; }
+  return pow * 10;
+}
+function runChart(host, cfg){
+  const el = typeof host === 'string' ? $(host) : host;
+  if (!el) return;
+  const items = (cfg.items || []).filter(it=> it);
+  const vals = items.map(it=> it.value).filter(v=> v != null && isFinite(v) && v > 0);
+  if (!items.length || !vals.length){
+    el.innerHTML = '<div class="run-empty">' + (cfg.empty || '표시할 기록이 없습니다') + '</div>';
+    return;
+  }
+  const W = Math.max(260, el.clientWidth || 640);
+  const H = cfg.h || (W < 440 ? 186 : 232);
+  const small = W < 440;
+  const pad = {l: small ? 36 : 46, r: 12, t: 14, b: 26};
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const color = cfg.color || '#2f6fed';
+  const invert = !!cfg.invert;
+  const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
+  let lo, hi, step;
+  if (invert || cfg.zero === false){
+    /* 값이 0에서 멀리 떨어진 지표(페이스·심박·케이던스)는 데이터 근처에서 눈금을 잡습니다 */
+    step = runNiceStep(Math.max((hi0 - lo0) / 4, 1e-9) * 1.15);
+    lo = Math.floor(lo0 / step) * step;
+    hi = lo + step * 4;
+    let guard = 0;
+    while (hi < hi0 && guard++ < 10){ step = runNiceStep(step * 1.6); lo = Math.floor(lo0 / step) * step; hi = lo + step * 4; }
+  } else {
+    lo = 0; step = runNiceStep(hi0 * 1.12 / 4); hi = step * 4; if (hi <= 0) hi = 1;
+  }
+  const y = v => invert
+    ? pad.t + ((v - lo) / (hi - lo)) * ih
+    : pad.t + ih - ((v - lo) / (hi - lo)) * ih;
+  const slot = iw / items.length;
+  const x = i => pad.l + (i + 0.5) * slot;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="' +
+    esc(cfg.aria || '러닝 차트') + '" style="display:block;touch-action:pan-y">';
+  /* 눈금 4칸 — 페이스는 빠른 값이 위로 오도록(거꾸로) 그립니다 */
+  for (let i = 0; i <= 4; i++){
+    const v = invert ? (lo + step * i) : (hi - step * i);
+    const yy = pad.t + ih * (i / 4);
+    svg += '<line x1="' + pad.l + '" y1="' + yy.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + yy.toFixed(1) +
+      '" stroke="' + (i === 4 ? '#e2e6ee' : '#eef0f4') + '"/>';
+    svg += '<text x="' + (pad.l - 5) + '" y="' + (yy + 3.2).toFixed(1) + '" text-anchor="end" font-size="' + (small ? 9 : 9.5) +
+      '" font-weight="600" fill="#4b5563">' + esc(cfg.fmtAxis ? cfg.fmtAxis(v) : cfg.fmt(v)) + '</text>';
+  }
+  if (cfg.kind === 'bar'){
+    const bw = Math.max(3, slot * 0.58);
+    items.forEach((it, i)=>{
+      if (it.value == null || !isFinite(it.value) || it.value <= 0) return;
+      const yy = y(it.value), h = Math.max(2, pad.t + ih - yy);
+      svg += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) +
+        '" height="' + h.toFixed(1) + '" rx="' + Math.min(3, bw / 2).toFixed(1) + '" fill="' + color + '"' +
+        (i === items.length - 1 ? '' : ' opacity=".82"') + '><title>' + esc(it.full || it.label) + ' · ' + esc(cfg.fmt(it.value)) + '</title></rect>';
+    });
+  } else {
+    const pts = items.map((it, i)=> (it.value == null || !isFinite(it.value)) ? null : [x(i), y(it.value)]);
+    const segs = [];
+    let cur = [];
+    pts.forEach(p=>{ if (p) cur.push(p); else if (cur.length){ segs.push(cur); cur = []; } });
+    if (cur.length) segs.push(cur);
+    segs.forEach(seg=>{
+      if (seg.length > 1){
+        const line = seg.map((p, i)=> (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+        svg += '<path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      }
+      seg.forEach(p=>{
+        svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.6" fill="#fff" stroke="' + color + '" stroke-width="1.6"/>';
+      });
+    });
+    /* 마지막 값 강조 */
+    const lastIdx = items.map(it=> it.value).reduce((acc, v, i)=> (v != null && isFinite(v)) ? i : acc, -1);
+    if (lastIdx >= 0){
+      const p = [x(lastIdx), y(items[lastIdx].value)];
+      svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.8" fill="' + color + '"/>';
+    }
+  }
+  /* 가로축 글자 — 겹치지 않게 간격을 띄웁니다 */
+  const n = items.length;
+  const maxLab = small ? 4 : 6;
+  const xStep = Math.max(1, Math.ceil(n / maxLab));
+  items.forEach((it, i)=>{
+    if (i % xStep !== 0 && i !== n - 1) return;
+    if (i !== n - 1 && (n - 1 - i) < xStep * 0.6) return;
+    svg += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="' + (small ? 9 : 9.5) +
+      '" font-weight="600" fill="#4b5563">' + esc(it.label) + '</text>';
+  });
+  svg += '</svg>';
+  el.innerHTML = svg;
+}
+
+const RUN_FMT = {
+  pace: v => runFmtPace(v),
+  hr: v => Math.round(v) + '',
+  km: v => (v >= 100 ? Math.round(v) : v.toFixed(v >= 10 ? 0 : 1)) + '',
+  sec: v => (v >= 3600 ? (v / 3600).toFixed(v >= 36000 ? 0 : 1) : Math.round(v / 60)) + ''
+};
+
+/* ---------- 주요 관심사 차트(4) ---------- */
+function runMainRender(){
+  const chips = $('#runMainMetrics'), grans = $('#runMainGran'), plot = $('#runMainPlot'), val = $('#runMainVal'), hint = $('#runMainHint');
+  if (chips){
+    chips.innerHTML = RUN_METRICS.map(m=> '<button type="button" class="run-chip' + (RUN_UI.mainMetric === m[0] ? ' on' : '') +
+      '" data-run-metric="' + m[0] + '">' + m[1] + '</button>').join('');
+  }
+  if (grans){
+    grans.innerHTML = [['day', '일별'], ['month', '월별'], ['year', '연별']].map(g=>
+      '<button type="button" class="run-chip sub' + (RUN_UI.mainGran === g[0] ? ' on' : '') + '" data-run-gran="' + g[0] + '">' + g[1] + '</button>').join('');
+  }
+  const metric = RUN_METRICS.filter(m=> m[0] === RUN_UI.mainMetric)[0] || RUN_METRICS[0];
+  const unit = RUN_UI.mainGran;
+  const buckets = runAgg(unit);
+  if (hint) hint.textContent = metric[1] + ' · ' + (unit === 'day' ? '일별' : unit === 'month' ? '월별' : '연별');
+  const items = buckets.map(b=> ({
+    label: b.label,
+    full: b.full,
+    value: metric[0] === 'pace' ? b.pace : metric[0] === 'hr' ? b.hr : metric[0] === 'km' ? (b.km || 0) : (b.sec || 0),
+    n: b.n
+  }));
+  const isPace = metric[0] === 'pace';
+  runChart(plot, {
+    items: items,
+    kind: (isPace || metric[0] === 'hr') ? 'line' : 'bar',
+    color: metric[2],
+    invert: isPace,
+    zero: !(isPace || metric[0] === 'hr'),
+    fmt: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? runFmtKm(v, v >= 100 ? 0 : 1) : runFmtDurShort(v),
+    fmtAxis: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? String(Math.round(v)) : String(Math.round(v / 3600)) + 'h',
+    aria: '러닝 ' + metric[1] + ' ' + (unit === 'day' ? '일별' : unit === 'month' ? '월별' : '연별') + ' 차트',
+    empty: '이 기간에 러닝 기록이 없습니다'
+  });
+  /* 마지막 값 요약 */
+  if (val){
+    const last = items.filter(it=> it.value != null && isFinite(it.value)).pop();
+    if (!last){ val.innerHTML = ''; }
+    else {
+      const unitTxt = metric[0] === 'pace' ? ' /km' : metric[0] === 'hr' ? ' bpm' : metric[0] === 'km' ? ' km' : '';
+      val.innerHTML = '<span class="b">' + (isPace ? runFmtPace(last.value) : metric[0] === 'hr' ? Math.round(last.value) : metric[0] === 'km' ? runFmtKm(last.value, 1) : runFmtDur(last.value)) +
+        '<small>' + unitTxt + '</small></span><span class="c">' + esc(last.full || last.label) + (last.n ? ' · ' + last.n + '회' : '') + '</span>';
+    }
+  }
+}
+
+/* ---------- 세부 지표 차트(5) ---------- */
+function runDetailRender(){
+  const chips = $('#runDetailMetrics'), plot = $('#runDetailPlot'), val = $('#runDetailVal'), hint = $('#runDetailHint'), note = $('#runDetailNote');
+  const dfn = RUN_DETAILS.filter(d=> d[0] === RUN_UI.detail)[0] || RUN_DETAILS[0];
+  if (chips){
+    chips.innerHTML = RUN_DETAILS.map(d=> '<button type="button" class="run-chip' + (RUN_UI.detail === d[0] ? ' on' : '') +
+      '" data-run-detail="' + d[0] + '">' + d[1] + '</button>').join('');
+  }
+  const months = [];
+  const today = runToday();
+  for (let i = 11; i >= 0; i--){
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    months.push({key: d.getFullYear() + '-' + runPad2(d.getMonth() + 1), label: (d.getMonth() + 1) + '월'});
+  }
+  const byMonth = new Map();
+  runAll().forEach(r=>{
+    const key = String(r.date).slice(0, 7);
+    if (!byMonth.has(key)) byMonth.set(key, []);
+    byMonth.get(key).push(r);
+  });
+  const sum = !!RUN_SUM_DETAIL[dfn[0]];
+  const items = months.map(m=>{
+    const list = byMonth.get(m.key) || [];
+    const nums = list.map(r=> +r[dfn[0]]).filter(v=> v != null && isFinite(v) && v > 0);
+    let v = null;
+    if (nums.length) v = sum ? nums.reduce((a, b)=> a + b, 0) : nums.reduce((a, b)=> a + b, 0) / nums.length;
+    return {label: m.label, full: m.key.replace('-', '년 ') + '월', value: v, n: nums.length};
+  });
+  if (hint) hint.textContent = dfn[1] + (sum ? ' · 월 합계' : ' · 월 평균') + ' (' + dfn[2] + ')';
+  runChart(plot, {
+    items: items,
+    kind: 'line',
+    color: dfn[3],
+    zero: sum,
+    fmt: v => {
+      if (dfn[0] === 'stride') return v.toFixed(2) + ' m';
+      if (dfn[0] === 'te') return v.toFixed(1);
+      return Math.round(v) + ' ' + dfn[2];
+    },
+    fmtAxis: v => dfn[0] === 'stride' ? v.toFixed(1) : (v >= 100 ? String(Math.round(v)) : v.toFixed(dfn[0] === 'te' ? 1 : 0)),
+    aria: '러닝 ' + dfn[1] + ' 월별 차트',
+    empty: dfn[1] + ' 기록이 아직 없습니다 (가민이 이 지표를 남기지 않은 활동 포함)'
+  });
+  const got = items.filter(it=> it.value != null);
+  if (val){
+    const last = got[got.length - 1];
+    val.innerHTML = last
+      ? '<span class="b">' + (dfn[0] === 'stride' ? last.value.toFixed(2) : dfn[0] === 'te' ? last.value.toFixed(1) : Math.round(last.value)) +
+        '<small>' + (dfn[0] === 'te' ? '' : dfn[2]) + '</small></span><span class="c">' + esc(last.full) + (last.n ? ' · ' + last.n + '회' : '') + '</span>'
+      : '';
+  }
+  if (note) note.textContent = '가민 265가 남긴 세부 지표만 그립니다 — 실내 달리기·트레드밀은 고도·일부 지표가 비어 있습니다.';
+}
+
+/* ---------- 전체 ---------- */
+function runRender(){
+  const box = $('#runPb');
+  if (!box) return;
+  if (!RUN.runs || !RUN.runs.length){
+    const kp = $('#runKpis');
+    if (kp) kp.innerHTML = '<div class="run-empty" style="grid-column:1/-1">가민 러닝 자료가 아직 없습니다 — 위 🔄(동기화)를 누르면 비공개 저장소에서 받아옵니다.</div>';
+    const rg = $('#runRange'); if (rg) rg.textContent = '가민 커넥트 자료 없음';
+    return;
+  }
+  runSummaryRender();
+  runPbRender();
+  runCalRender();
+  runMainRender();
+  runDetailRender();
+}
+
+function runBind(){
+  const period = $('#runPeriod');
+  if (period) period.addEventListener('click', ev=>{
+    const b = ev.target.closest('button[data-run-period]');
+    if (!b) return;
+    RUN_UI.period = b.dataset.runPeriod; runSaveUi();
+    period.querySelectorAll('button').forEach(x=>{
+      const on = x === b;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    runSummaryRender();
+  });
+  const chips = $('#runMainMetrics');
+  if (chips) chips.addEventListener('click', ev=>{
+    const b = ev.target.closest('button[data-run-metric]');
+    if (!b) return;
+    RUN_UI.mainMetric = b.dataset.runMetric; runSaveUi(); runMainRender();
+  });
+  const grans = $('#runMainGran');
+  if (grans) grans.addEventListener('click', ev=>{
+    const b = ev.target.closest('button[data-run-gran]');
+    if (!b) return;
+    RUN_UI.mainGran = b.dataset.runGran; runSaveUi(); runMainRender();
+  });
+  const det = $('#runDetailMetrics');
+  if (det) det.addEventListener('click', ev=>{
+    const b = ev.target.closest('button[data-run-detail]');
+    if (!b) return;
+    RUN_UI.detail = b.dataset.runDetail; runSaveUi(); runDetailRender();
+  });
+  const cal = $('#runCal');
+  if (cal) cal.addEventListener('click', ev=>{
+    const b = ev.target.closest('button[data-run-day]');
+    if (!b) return;
+    RUN_UI.day = (RUN_UI.day === b.dataset.runDay) ? '' : b.dataset.runDay;
+    runSaveUi(); runCalRender();
+  });
+  const prev = $('#runCalPrev'), next = $('#runCalNext'), sel = $('#runCalMonth');
+  const shift = k => {
+    const keys = runMonthKeys();
+    const i = keys.indexOf(RUN_UI.calMonth);
+    const ni = Math.min(keys.length - 1, Math.max(0, i + k));
+    if (ni === i) return;
+    RUN_UI.calMonth = keys[ni]; RUN_UI.day = ''; runSaveUi(); runCalRender();
+  };
+  if (prev) prev.addEventListener('click', ()=> shift(1));
+  if (next) next.addEventListener('click', ()=> shift(-1));
+  if (sel) sel.addEventListener('change', ()=>{ RUN_UI.calMonth = sel.value; RUN_UI.day = ''; runSaveUi(); runCalRender(); });
+  let rt = null;
+  window.addEventListener('resize', ()=>{
+    if (VIEW !== 'run') return;
+    clearTimeout(rt);
+    rt = setTimeout(()=>{ runMainRender(); runDetailRender(); }, 160);
+  });
+}
+
 /* ============================================================
    BOOT
    ============================================================ */
@@ -15414,6 +16164,7 @@ function stkBind(){
   loadAiConfig();
   loadSyncConfig();
   stkLoad();       /* 📈 주식 자료·과거 일봉 캐시 (2026-11-27) */
+  runLoad();       /* 🏃 러닝 자료(비공개 data/running.json 캐시) (2026-11-29) */
   loadOutbox();
   dtlLoad();   /* 상세내역 📌 틀고정·필터 접힘 기본값 (2026-11-26) */
   lockLoad();  /* 화면 잠금 설정 (2026-11-26) */
@@ -15432,6 +16183,7 @@ function stkBind(){
   scheduleSyncTimer();
   if (SYNC.urls.length && SYNC.autoOn) runSync(true);
   stkBind();                       /* 📈 주식 탭 — 소메뉴·설정 창·기간 버튼 (2026-11-27) */
+  runBind();                       /* 🏃 러닝 탭 — 기간·지표·달력 (2026-11-29) */
   stkTimerSet();
   if (STK.accounts.length || ((STK.watchlist || {}).kr || []).length){
     setTimeout(()=>{ stkRefreshQuotes(); }, 900);
