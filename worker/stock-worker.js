@@ -424,6 +424,7 @@ function cleanMerchant(t){
   const s = stripHeaderWords(stripNoticeTail(t).replace(INVISIBLE_RE, ' '))
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\(주\)|\(유\)|㈜/g, ' ')
+    .replace(/\(\s*쿠페이\s*\)/g, ' ')   /* 우리카드 문자·명세서에 찍히는 '쿠팡(쿠페이)' → 삼성카드처럼 '쿠팡' */
     .replace(/누적\s*:?\s*[\d,]+\s*원?/g, ' ')
     .replace(/잔액\s*:?\s*[\d,]+\s*원?/g, ' ')
     .replace(/\d{1,2}\s*\/\s*\d{1,2}\s+(\d{1,2}):(\d{2})(?::\d{2})?/g, ' ')
@@ -435,6 +436,7 @@ function cleanMerchant(t){
     .replace(/(일시불|할부|체크|신용|승인|결제|취소|정상|거절)/g, ' ')
     .replace(/(^|\s)(?:안내|내역)(?=\s|$)/g, ' ')   /* '승인안내'·'승인내역'에서 승인이 빠진 뒤 남는 머리글 낱말 */
     .replace(/[\/|·:;,\-–]+/g, ' ')
+    .replace(/쿠팡(?:\s*_\s*쿠팡)+/g, '쿠팡')   /* '쿠팡_쿠팡(주)'·'쿠팡_쿠팡'처럼 겹쳐 찍힌 이름은 한 번만 */
     .replace(/\s+/g, ' ')
     .trim();
   return s.slice(0, 60);
