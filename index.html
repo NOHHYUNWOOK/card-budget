@@ -2020,17 +2020,19 @@ body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="st
   .run-perseg button{flex:1;padding:7px 4px;justify-content:center}
 }
 
-/* --- PB 타일 --- */
-.run-pb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:12px 16px 16px}
-.run-pbt{background:#f8f9fc;border:1px solid #eceff5;border-radius:13px;padding:10px 11px;min-width:0}
-.run-pbt .k{font-size:11px;font-weight:750;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.run-pbt .v{font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.run-pbt .v small{font-size:11px;font-weight:700;color:var(--ink2);margin-left:2px;letter-spacing:0}
-.run-pbt .s{font-size:10.5px;font-weight:600;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:860px){ .run-pb{grid-template-columns:repeat(3,minmax(0,1fr))} }
-@media (max-width:400px){
-  .run-pb{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px 14px}
-  .run-pbt{padding:9px 10px}
+/* --- PB — 항목마다 한 줄: 왼쪽 이름·보조 정보 / 오른쪽 기록 (2026-11-29 요청: 글자 잘림 제거) --- */
+.run-pb{display:flex;flex-direction:column;gap:7px;padding:12px 16px 16px;width:100%;max-width:560px;margin:0 auto}
+.run-pbt{display:flex;align-items:center;gap:12px;background:#f8f9fc;border:1px solid #eceff5;border-radius:11px;padding:9px 12px;min-width:0}
+.run-pbt .l{flex:1 1 auto;min-width:0}
+.run-pbt .k{font-size:12.5px;font-weight:800;color:var(--ink);line-height:1.25}
+.run-pbt .s{font-size:11px;font-weight:600;color:var(--ink2);margin-top:2px;line-height:1.3}
+.run-pbt .v{flex:0 0 auto;font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.15;text-align:right;white-space:nowrap}
+.run-pbt .v small{font-size:11.5px;font-weight:700;color:var(--ink2);margin-left:2px;letter-spacing:0}
+@media (max-width:560px){
+  .run-pb{gap:6px;padding:10px 14px 14px}
+  .run-pbt{padding:9px 11px;gap:10px;border-radius:10px}
+  .run-pbt .k{font-size:12px}
+  .run-pbt .s{font-size:10.5px}
   .run-pbt .v{font-size:18px}
 }
 
@@ -2054,7 +2056,7 @@ body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="st
   display:flex;flex-direction:column;align-items:center;gap:1px;font-variant-numeric:tabular-nums;transition:.12s}
 .run-cell.empty{visibility:hidden}
 .run-cell .d{font-size:11.5px;font-weight:700;color:var(--ink2);line-height:1.1}
-.run-cell .m{font-size:9.5px;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.run-cell .m{font-size:10.5px;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:1.1;white-space:nowrap;max-width:100%;overflow:visible}
 .run-cell.has{background:#eaf1ff;border-color:#d7e3ff}
 .run-cell.has.l2{background:#d5e3ff;border-color:#bfd3ff}
 .run-cell.has.l3{background:#b9cffd;border-color:#a3c0fb}
@@ -15617,6 +15619,11 @@ function runFmtKm(km, dec){
   if (km == null || !isFinite(km)) return '—';
   return km.toFixed(dec == null ? 2 : dec);
 }
+/* 달력 칸 거리 — 소수점 없이 '3Km'·'10Km' (2026-11-29 요청). 자세한 값은 날짜를 눌렀을 때 아래에 그대로 보입니다. */
+function runCalKm(km){
+  const n = Math.round(+km || 0);
+  return Math.max(1, n) + 'Km';
+}
 function runFmtMd(s){ const d = runParseDay(s); return d ? (d.getMonth() + 1) + '.' + d.getDate() : ''; }
 function runFmtDate(s){ const d = runParseDay(s); return d ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : '—'; }
 
@@ -15785,8 +15792,10 @@ function runPbRender(){
     el.innerHTML = '<div class="run-empty" style="grid-column:1/-1">퍼스널 베스트를 아직 받지 못했습니다.</div>';
     return;
   }
-  const item = (k, v, u, s) => '<div class="run-pbt"><div class="k">' + k + '</div>' +
-    '<div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><div class="s">' + s + '</div></div>';
+  /* 한 줄에 항목명·보조 정보(왼쪽)와 기록(오른쪽) — 좁은 화면에서도 '…' 으로 잘리지 않게 (2026-11-29) */
+  const item = (k, v, u, s) => '<div class="run-pbt"><div class="l"><div class="k">' + k + '</div>' +
+    (s ? '<div class="s">' + s + '</div>' : '') + '</div>' +
+    '<div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div></div>';
   let html = '';
   if (pb.km5) html += item('5 km', pb.km5.time, '', pb.km5.pace + ' /km · ' + runFmtDate(pb.km5.date));
   if (pb.km10) html += item('10 km', pb.km10.time, '', pb.km10.pace + ' /km · ' + runFmtDate(pb.km10.date));
@@ -15844,7 +15853,7 @@ function runCalRender(){
     const cls = 'run-cell' + (v ? ' has' + lv : '') + (key === todayKey ? ' today' : '') + (key === RUN_UI.day ? ' on' : '');
     html += '<button type="button" class="' + cls + '" data-run-day="' + key + '"' +
       ' aria-label="' + (m + '월 ' + d + '일' + (v ? ' · 러닝 ' + v.n + '회 ' + runFmtKm(v.km, 1) + 'km' : ' · 기록 없음')) + '">' +
-      '<span class="d">' + d + '</span>' + (v ? '<span class="m">' + runFmtKm(v.km, 1) + '</span>' : '') + '</button>';
+      '<span class="d">' + d + '</span>' + (v ? '<span class="m">' + runCalKm(v.km) + '</span>' : '') + '</button>';
   }
   box.innerHTML = html;
   const prev = $('#runCalPrev'), next = $('#runCalNext');
