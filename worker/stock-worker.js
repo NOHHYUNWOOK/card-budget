@@ -350,7 +350,8 @@ function cardIssuerOf(t){
   if (/KB\s*국민카드|KB\s*국민|KB\s*Pay|KB\s*페이/i.test(t)) return 'KB국민카드';
   if (/우리카드/.test(t)) return '우리카드';
   if (/현대카드/.test(t)) return '현대카드';
-  if (/삼성카드/.test(t)) return '삼성카드';
+  /* 삼성카드 알림톡은 본문에 '[삼성카드]' 없이 '삼성1234승인' 처럼만 오기도 합니다 */
+  if (/삼성카드/.test(t) || /삼성\s*\d{4}/.test(t)) return '삼성카드';
   return '';
 }
 
@@ -394,9 +395,19 @@ function findDateTime(t, nowMs){
   return {date: y + '-' + pad2(mo) + '-' + pad2(da), time: pad2(hh) + ':' + pad2(mi), guessed: guessed};
 }
 
+/* 카드사 알림 아래에 덧붙는 안내 문단(비인증거래 안내·부정사용 안내 등)은 거래 정보가 아니므로 잘라냅니다.
+   예) '...\n비인증거래 안내\n삼성카드에서는 일부 카드정보(카드번호, 유효기간 등)로 결제가 진행되는 ...' */
+function stripNoticeTail(s){
+  const atLine = /(?:^|\n)[ \t]*(?:비인증거래|부정사용|명의도용|해외이용|해외거래|해외승인|분실|도난)\s*(?:거래|안내|방지|신고|주의)?[^\n]*[\s\S]*$/.exec(s);
+  if (atLine && atLine.index > 0) return s.slice(0, atLine.index);
+  const inline = /(?:비인증거래|부정사용|해외이용|해외거래)\s*(?:안내|방지)/.exec(s);
+  if (inline && inline.index > 0) return s.slice(0, inline.index);
+  return s;
+}
+
 /* 가맹점 — 카드사 이름·승인/일시불·날짜·금액·누적·가린이름을 걷어낸 나머지 */
 function cleanMerchant(t){
-  const s = t
+  const s = stripNoticeTail(t)
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\(주\)|\(유\)|㈜/g, ' ')
     .replace(/누적\s*:?\s*[\d,]+\s*원?/g, ' ')
@@ -405,6 +416,7 @@ function cleanMerchant(t){
     .replace(/\d{1,2}\s*월\s*\d{1,2}\s*일\s*(오전|오후)?\s*\d{1,2}:\d{2}/g, ' ')
     .replace(/[\d,]+\s*원/g, ' ')
     .replace(/(KB국민카드|KB\s*국민|KB\s*Pay|KB\s*페이|우리카드|현대카드|삼성카드)\s*\d{0,4}/gi, ' ')
+    .replace(/(?:삼성|우리|현대|국민|신한|하나|롯데|KB)\s*\d{4}(?!\d)/g, ' ')   /* 삼성1234·우리5678 처럼 카드사 약칭+뒷4자리 */
     .replace(/[가-힣]\s*\*\s*[가-힣]?\s*님?/g, ' ')     /* 노*욱님·김*수 */
     .replace(/(일시불|할부|체크|신용|승인|결제|취소|정상|거절)/g, ' ')
     .replace(/[\/|·:;,\-–]+/g, ' ')
@@ -587,7 +599,7 @@ function parseSms(title, text, nowMs, hints){
   }
 
   /* 3) 카드 승인·취소 */
-  const last4 = (/[\(\(](\d{4})[\)\)]/.exec(raw) || [])[1] || '';
+  const last4 = (/(?:\(|\()(\d{4})(?:\)|\))/.exec(raw) || /(?:삼성|우리|현대|국민|신한|하나|롯데|KB)\s*(\d{4})(?!\d)/.exec(raw) || [])[1] || '';
   const issuer = cardIssuerOf(raw) || (last4 && hints[last4]) || '';
   if (!issuer) return {skip: 'unknown_card'};
   const amts = amountCandidates(raw).filter(a => !a.excluded);
