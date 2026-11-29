@@ -405,9 +405,23 @@ function stripNoticeTail(s){
   return s;
 }
 
+/* 알림 제목이 함께 들어올 때 남는 보이지 않는 유니코드(방향 제어 U+202A~202E·격리 U+2066~2069·제로폭 U+200B~200F·BOM)와
+   머리글 낱말('안내'·'내역')을 걷어냅니다.
+   예) 삼성카드 앱 알림 제목 '⁨삼성카드 승인안내⁩' · 메일 제목 '[SMS자동전달] 승인내역' → 가맹점 앞에 '⁨ 안내⁩', '내역'이 붙던 문제 */
+const INVISIBLE_RE = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g;
+function stripHeaderWords(s){
+  let out = s;
+  for (let i = 0; i < 3; i++){
+    const next = out.replace(/(^|\s)(?:안내|내역)(?=\s|$)/g, ' ');
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
 /* 가맹점 — 카드사 이름·승인/일시불·날짜·금액·누적·가린이름을 걷어낸 나머지 */
 function cleanMerchant(t){
-  const s = stripNoticeTail(t)
+  const s = stripHeaderWords(stripNoticeTail(t).replace(INVISIBLE_RE, ' '))
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\(주\)|\(유\)|㈜/g, ' ')
     .replace(/누적\s*:?\s*[\d,]+\s*원?/g, ' ')
@@ -419,6 +433,7 @@ function cleanMerchant(t){
     .replace(/(?:삼성|우리|현대|국민|신한|하나|롯데|KB)\s*\d{4}(?!\d)/g, ' ')   /* 삼성1234·우리5678 처럼 카드사 약칭+뒷4자리 */
     .replace(/[가-힣]\s*\*\s*[가-힣]?\s*님?/g, ' ')     /* 노*욱님·김*수 */
     .replace(/(일시불|할부|체크|신용|승인|결제|취소|정상|거절)/g, ' ')
+    .replace(/(^|\s)(?:안내|내역)(?=\s|$)/g, ' ')   /* '승인안내'·'승인내역'에서 승인이 빠진 뒤 남는 머리글 낱말 */
     .replace(/[\/|·:;,\-–]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
