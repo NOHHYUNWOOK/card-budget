@@ -16060,7 +16060,12 @@ function runDetailRender(){
       if (dfn[0] === 'te') return v.toFixed(1);
       return Math.round(v) + ' ' + dfn[2];
     },
-    fmtAxis: v => dfn[0] === 'stride' ? v.toFixed(1) : (v >= 100 ? String(Math.round(v)) : v.toFixed(dfn[0] === 'te' ? 1 : 0)),
+    fmtAxis: v => {
+      if (dfn[0] === 'stride') return v.toFixed(1);
+      if (dfn[0] === 'te') return v.toFixed(1);
+      /* 1.5 같은 눈금은 소수 한 자리로 보여야 숫자가 고르게 보입니다 */
+      return Number.isInteger(v) ? String(v) : v.toFixed(1);
+    },
     aria: '러닝 ' + dfn[1] + ' 월별 차트',
     empty: dfn[1] + ' 기록이 아직 없습니다 (가민이 이 지표를 남기지 않은 활동 포함)'
   });
