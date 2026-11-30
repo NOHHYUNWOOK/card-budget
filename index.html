@@ -4602,40 +4602,74 @@ function renderDonut(rows, sum){
 }
 
 /* ============================================================
-   BAR CHART (SVG)
+   CARD COMPARISON — 카드사별 사용액 (점이 있는 꺾은선 · 2026-11-30)
+   막대그래프를 없애고 카드사를 X축으로 놓은 꺾은선으로 그립니다.
+   카드사 점·이름을 누르면 그 카드만 보기 필터가 켜지고 꺼집니다.
    ============================================================ */
 function renderBars(rows, sum){
   const el = $('#bars');
   const cards = availableCards();
   if (!cards.length){ el.innerHTML = '<div class="empty">카드 내역이 없습니다</div>'; return; }
   const vals = cards.map(c=> sum.byCard.get(c)||0);
+  const n = cards.length;
+  const baseW = Math.max(240, el.clientWidth || 520);
+  const small = baseW < 360;
+  const H = small ? 186 : 208;
+  const pad = {l: small ? 34 : 44, r: small ? 12 : 16, t: 30, b: 40};
+  const W = Math.max(240, baseW);
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const slot = iw / n;
+  const xAt = i => pad.l + (i + 0.5) * slot;   /* 카드사를 칸 가운데에 — 첫점 금액 라벨이 Y축 글씨와 겹치지 않게 */
   const maxV = Math.max(1, ...vals);
-  const W = Math.max(240, el.clientWidth || 520);
-  const smallW = W < 360;
-  const rowH = 32, labelW = smallW ? 62 : 74, valW = smallW ? 74 : 84, barH = 8;
-  const H = cards.length*rowH + 2;
-  const barMax = Math.max(24, W - labelW - valW - 6);
+  /* 눈금 3칸 — 최댓값이 위에서 조금 내려오게 잡습니다 (금액 라벨 자리) */
+  const niceStep = (function(v){
+    const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
+    for (const s of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]){ if (v <= pow * s) return pow * s; }
+    return pow * 10;
+  })(maxV * 1.15 / 3);
+  const niceMax = niceStep * 3;
+  const y = v => pad.t + ih - (Math.max(0, v) / niceMax) * ih;
 
-  let svg = '<svg viewBox="0 0 '+W.toFixed(0)+' '+H+'" width="100%" height="'+H+'" role="img" aria-label="카드사별 사용액" style="display:block">';
-  cards.forEach((c,i)=>{
-    const v = vals[i];
-    const y = i*rowH + rowH/2;
-    const bw = Math.max(v>0 ? 3 : 0, v/maxV*barMax);
+  let svg = '<svg viewBox="0 0 '+W.toFixed(0)+' '+H+'" width="100%" height="'+H+'" role="img" aria-label="카드사별 사용액 꺾은선 그래프" style="display:block;touch-action:pan-y;overflow:visible">';
+  /* 가로 눈금 + 금액 */
+  for (let i = 0; i <= 3; i++){
+    const v = niceStep * i, yy = y(v);
+    svg += '<line x1="'+pad.l+'" y1="'+yy.toFixed(1)+'" x2="'+(W-pad.r).toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="'+(i?'#eef0f4':'#e3e7ef')+'"/>';
+    svg += '<text x="'+(pad.l-6)+'" y="'+(yy+3.4).toFixed(1)+'" text-anchor="end" font-size="'+(small?9:10)+'" fill="#111827">'+shortKrw(v)+'</text>';
+  }
+  /* 고른 카드사 세로 띠 — 지금 걸러 보고 있는 카드가 한눈에 보이게 */
+  if (F.cards.length){
+    cards.forEach((c, i)=>{
+      if (F.cards.indexOf(c) < 0) return;
+      const bw = Math.max(24, slot * 0.9);
+      svg += '<rect x="'+(xAt(i)-bw/2).toFixed(1)+'" y="'+pad.t+'" width="'+bw.toFixed(1)+'" height="'+ih.toFixed(1)+'" rx="8" fill="#2f6fed" opacity=".07"/>';
+    });
+  }
+  /* 꺾은선 — 카드사를 순서대로 잇습니다 */
+  if (n > 1){
+    const d = vals.map((v, i)=> (i ? 'L' : 'M') + xAt(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+    svg += '<path d="'+d+'" fill="none" stroke="#2f6fed" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="animation:alineIn .45s ease-out both"/>';
+  }
+  /* 점·카드사 이름·금액 라벨 — 카드사 칸을 누르면 필터 */
+  cards.forEach((c, i)=>{
+    const v = vals[i], cx = xAt(i), cy = y(v);
     const dim = F.cards.length && F.cards.indexOf(c) < 0;
     const on = F.cards.indexOf(c) >= 0;
+    const label = fmt(v) + '원';
+    const lfs = small ? 9 : 10;
+    const lw = runLabelW(label, lfs);
+    const lx = Math.max(2, Math.min(W - lw - 2, cx - lw / 2));
+    const hitW = slot;
     svg += '<g data-card="'+esc(c)+'" style="cursor:pointer;opacity:'+(dim?0.4:1)+'">';
-    svg += '<rect x="0" y="'+(y-rowH/2+1)+'" width="'+W.toFixed(0)+'" height="'+(rowH-2)+'" rx="8" fill="'+(on?'#eef4ff':'transparent')+'"/>';
-    svg += '<circle cx="5" cy="'+(y+0.5)+'" r="3.4" fill="'+cardColor(c)+'"/>';
-    svg += '<text x="14" y="'+(y+4)+'" font-size="12.5" font-weight="700" fill="#111827">'+esc(shortCard(c))+'</text>';
-    svg += '<rect x="'+labelW+'" y="'+(y-barH/2)+'" width="'+barMax.toFixed(1)+'" height="'+barH+'" rx="'+(barH/2)+'" fill="#f1f3f8"/>';
-    svg += '<rect x="'+labelW+'" y="'+(y-barH/2)+'" width="'+bw.toFixed(1)+'" height="'+barH+'" rx="'+(barH/2)+'" fill="'+cardColor(c)+'"'+
-           ' style="transform-box:fill-box;transform-origin:left center;animation:barIn .5s cubic-bezier(.2,.8,.2,1) both"/>';
-    svg += '<text x="'+W.toFixed(0)+'" y="'+(y+4)+'" text-anchor="end" font-size="12" font-weight="700" fill="#111827">'+fmt(v)+'원</text>';
+    svg += '<rect x="'+Math.max(0, cx-hitW/2).toFixed(1)+'" y="'+pad.t+'" width="'+Math.min(W, hitW).toFixed(1)+'" height="'+(ih+pad.b).toFixed(1)+'" fill="transparent"/>';
+    svg += '<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+(on?4.2:3.2).toFixed(1)+'" fill="'+(on?cardColor(c):'#fff')+'" stroke="'+cardColor(c)+'" stroke-width="'+(on?2.4:1.8)+'" style="animation:alineDot .3s ease-out both"/>';
+    svg += '<text x="'+(lx + lw/2).toFixed(1)+'" y="'+(cy-8).toFixed(1)+'" text-anchor="middle" font-size="'+lfs+'" font-weight="700" fill="'+(on?'#1d4ed8':'#111827')+'" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">'+label+'</text>';
+    svg += '<text x="'+cx.toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" font-size="'+(small?10:11)+'" font-weight="'+(on?800:650)+'" fill="'+(on?'#1d4ed8':'#111827')+'">'+esc(shortCard(c))+'</text>';
     svg += '<title>'+esc(c)+' '+fmt(v)+'원 · '+pctTxt(v,sum.total)+'</title>';
     svg += '</g>';
   });
   svg += '</svg>';
-  el.innerHTML = '<style>@keyframes barIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}</style>' + svg;
+  el.innerHTML = '<style>@keyframes alineIn{from{opacity:0}to{opacity:1}}@keyframes alineDot{from{opacity:0}to{opacity:1}}</style>' + svg;
 }
 
 /* ============================================================
@@ -4805,7 +4839,7 @@ function renderAnnualMileage(year){
       if (v == null) return;
       const txt = '+' + shortKrw(v), w = txt.length * lfs * 0.56, h = lfs + 2;
       const x0 = Math.max(2, Math.min(W - w - 2, xAt(i) - w / 2));
-      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || (yy + 1) < r.y0 || (yy - lfs) > r.y1));
       let yy = yAt(v) - 8;
       for (let k = 0; k < 3 && clash(yy); k++) yy -= h + 1;
       if (clash(yy) || yy < lfs + 1) return;
@@ -5012,7 +5046,7 @@ function renderAnnual(){
     const putLabel = (cx, yBase, txt, fill)=>{
       const w = String(txt).length * lfs * 0.56, h = lfs + 2;
       const x0 = Math.max(2, Math.min(W - w - 2, cx - w / 2));
-      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || (yy + 1) < r.y0 || (yy - lfs) > r.y1));
       let yy = yBase;
       for (let k = 0; k < 3 && clash(yy); k++) yy -= h + 1;
       if (clash(yy)) return '';
@@ -5193,7 +5227,7 @@ function renderTrend(rows, sum){
       const txt = shortKrw(v), w = txt.length * lfs * 0.56, h = lfs + 2;
       const cx = xAt(i);
       const x0 = Math.max(1, Math.min(W - w - 1, cx - w / 2));
-      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || (yy + 1) < r.y0 || (yy - lfs) > r.y1));
       let yy = y(v) - 7;
       for (let k = 0; k < 4 && clash(yy); k++) yy -= h + 1;
       if (clash(yy) || yy < lfs + 1) continue;
@@ -16034,8 +16068,19 @@ function runNiceStep(v){
   for (const s of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]){ if (v <= pow * s) return pow * s; }
   return pow * 10;
 }
-/* 점 위에 붙는 값 라벨의 대략 폭 — 라벨끼리 겹치는지 판단할 때만 씁니다 */
-function runLabelW(txt, fs){ return String(txt).length * fs * 0.58; }
+/* 점 위에 붙는 값 라벨의 대략 폭 — 라벨끼리 겹치는지 판단할 때만 씁니다
+   한글·한자는 글자 폭이 숫자보다 넓어 실제 폭에 가깝게 잡습니다 (2026-11-30) */
+function runLabelW(txt, fs){
+  const s = String(txt || '');
+  let w = 0;
+  for (const ch of s){
+    const c = ch.codePointAt(0);
+    if (ch === ' ') w += fs * 0.32;
+    else if (c >= 0x1100 && (c <= 0x11FF || (c >= 0x2E80 && c <= 0xD7AF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF))) w += fs * 0.98;
+    else w += fs * 0.6;
+  }
+  return w;
+}
 /* 부드러운 곡선(Catmull-Rom → 베지어) — 인바디 차트처럼 점 사이를 둥글게 잇습니다 */
 function runSmoothPath(seg){
   if (seg.length < 3) return seg.map((p, i)=> (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
@@ -16064,7 +16109,9 @@ function runChart(host, cfg){
   /* 라벨이 겹치지 않을 만큼 칸을 넓히고, 화면보다 넓으면 가로로 스크롤합니다.
      X축 글자가 가장 긴 것도 잘리지 않게 칸 폭을 잡습니다 — 일별 11/29 처럼 (2026-11-30) */
   const labelMaxW = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1) * (small ? 9 : 9.5) * 0.58 + 8;
-  const minSlot = labelsOn ? Math.max(cfg.minSlot || (small ? 26 : 34), Math.ceil(labelMaxW)) : 0;
+  /* 월별처럼 모든 달 글자를 다 보여야 할 때(xAll)는 칸을 넓혀 스크롤하지 않고,
+     글씨를 줄여 화면 안에 담습니다 — 그래서 minSlot을 강제하지 않습니다 (2026-11-30) */
+  const minSlot = (labelsOn && cfg.xAll !== true) ? Math.max(cfg.minSlot || (small ? 26 : 34), Math.ceil(labelMaxW)) : 0;
   const pad = {l: small ? 36 : 46, r: 12, t: labelsOn ? (small ? 22 : 24) : 14, b: 26};
   const W = Math.max(baseW, Math.round(pad.l + pad.r + minSlot * items.length));
   const H = cfg.h || (small ? 186 : 232);
@@ -16120,25 +16167,34 @@ function runChart(host, cfg){
         (i === items.length - 1 ? '' : ' opacity=".82"') + '><title>' + esc(it.full || it.label) + ' · ' + esc(cfg.fmt(it.value)) + '</title></rect>';
     });
   } else {
-    const pts = items.map((it, i)=> (it.value == null || !isFinite(it.value)) ? null : [x(i), y(it.value)]);
+    /* 중간에 기록이 없는 칸(null·0)은 점을 찍지 않되, spanGaps면 그 칸을 건너뛰고
+       앞뒤 유효한 점끼리 선을 이어 그립니다 (2026-11-30 요청: 이빨 빠진 주에도 선이 끊기지 않게) */
+    const isGap = it => it.value == null || !isFinite(it.value) || (cfg.gapZero && !(it.value > 0));
+    const pts = items.map((it, i)=> isGap(it) ? null : [x(i), y(it.value)]);
     const segs = [];
-    let cur = [];
-    pts.forEach(p=>{ if (p) cur.push(p); else if (cur.length){ segs.push(cur); cur = []; } });
-    if (cur.length) segs.push(cur);
+    if (cfg.spanGaps){
+      const all = pts.filter(p=> p);
+      if (all.length) segs.push(all);
+    } else {
+      let cur = [];
+      pts.forEach(p=>{ if (p) cur.push(p); else if (cur.length){ segs.push(cur); cur = []; } });
+      if (cur.length) segs.push(cur);
+    }
     segs.forEach(seg=>{
       if (seg.length > 1){
         const line = cfg.smooth ? runSmoothPath(seg)
           : seg.map((p, i)=> (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
         svg += '<path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
       }
-      seg.forEach(p=>{
-        svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.6" fill="#fff" stroke="' + color + '" stroke-width="1.6"/>';
-      });
     });
-    /* 마지막 값 강조 */
-    const lastIdx = items.map(it=> it.value).reduce((acc, v, i)=> (v != null && isFinite(v)) ? i : acc, -1);
-    if (lastIdx >= 0){
-      const p = [x(lastIdx), y(items[lastIdx].value)];
+    pts.forEach(p=>{
+      if (!p) return;
+      svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.6" fill="#fff" stroke="' + color + '" stroke-width="1.6"/>';
+    });
+    /* 마지막으로 실제 기록된 값 강조 — 기록 없는 칸(0)에는 점을 찍지 않습니다 */
+    const lastIdx = pts.reduce((acc, p, i)=> p ? i : acc, -1);
+    if (lastIdx >= 0 && pts[lastIdx]){
+      const p = pts[lastIdx];
       svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.8" fill="' + color + '"/>';
     }
   }
@@ -16150,14 +16206,11 @@ function runChart(host, cfg){
       if (txt == null || txt === '') return;
       const w = runLabelW(txt, labelFs), h = labelFs + 2;
       const x0 = Math.max(2, Math.min(W - w - 2, cx - w / 2));
-      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
-      let yy = yBase;
-      for (let k = 0; k < 3 && clash(yy); k++) yy -= h + 1;
-      if (clash(yy)) yy = yBase + h + 2;
-      if (clash(yy)) yy = yBase + (h + 2) * 2;
-      if (clash(yy)) return;
-      if (yy < labelFs + 1) return;
-      if (yy > H - 4) return;
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || (yy + 1) < r.y0 || (yy - labelFs) > r.y1));
+      /* 위로 3칸 올려 보고, 그래도 자리가 없으면 점 아래로 내려 놓습니다 (2026-11-30) */
+      const tries = [yBase, yBase - (h + 1), yBase - (h + 1) * 2, yBase - (h + 1) * 3, yBase + h + 2, yBase + (h + 2) * 2];
+      const yy = tries.find(t => !clash(t) && t >= labelFs + 1 && t <= H - 4);
+      if (yy == null) return;
       placed.push({x0: x0, x1: x0 + w, y0: yy - labelFs, y1: yy + 1});
       svg += '<text x="' + (x0 + w / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" text-anchor="middle" font-size="' + labelFs +
         '" font-weight="700" fill="' + (fill || '#111827') + '" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">' + esc(txt) + '</text>';
@@ -16170,18 +16223,24 @@ function runChart(host, cfg){
     });
   }
   /* 가로축 글자 — 칸이 넓으면 전부, 좁으면 겹치지 않게 간격을 띄웁니다 */
-  const maxLab = small ? 4 : 6;
-  const labelNeed = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1) * (small ? 9 : 9.5) * 0.58 + 6;
-  const xStep = slot >= labelNeed ? 1 : Math.max(1, Math.ceil(n / maxLab));
+  const xAll = cfg.xAll === true;   /* 월별처럼 모든 칸의 글자를 다 보여야 할 때 (2026-11-30 요청) */
+  const xBaseFs = small ? 9 : 9.5;
+  const maxLabLen = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1);
+  const labelNeed = maxLabLen * xBaseFs * 0.58 + 6;
+  const xStep = slot >= labelNeed ? 1 : Math.max(1, Math.ceil(n / (small ? 4 : 6)));
   const xEvery = cfg.xEvery > 1 ? cfg.xEvery : 0;   /* 예: 월별 2 → 2개월마다, 마지막(현재) 달은 반드시 */
+  /* 모든 글자를 다 그려야 하면 칸 폭에 맞춰 글씨를 줄입니다 (7px까지 — 겹치지 않게) */
+  const xfs = xAll ? Math.max(7, Math.min(xBaseFs, slot / (maxLabLen * 0.62 + 1.6))) : xBaseFs;
   items.forEach((it, i)=>{
-    if (xEvery){
-      if ((n - 1 - i) % xEvery !== 0) return;
-    } else {
-      if (i % xStep !== 0 && i !== n - 1) return;
-      if (xStep > 1 && i !== n - 1 && (n - 1 - i) < xStep * 0.6) return;
+    if (!xAll){
+      if (xEvery){
+        if ((n - 1 - i) % xEvery !== 0) return;
+      } else {
+        if (i % xStep !== 0 && i !== n - 1) return;
+        if (xStep > 1 && i !== n - 1 && (n - 1 - i) < xStep * 0.6) return;
+      }
     }
-    svg += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="' + (small ? 9 : 9.5) +
+    svg += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="' + xfs.toFixed(1) +
       '" font-weight="600" fill="#4b5563">' + esc(it.label) + '</text>';
   });
   svg += '</svg>';
@@ -16227,16 +16286,20 @@ function runMainRender(){
   const isPace = metric[0] === 'pace';
   runChart(plot, {
     items: items,
-    kind: (isPace || metric[0] === 'hr') ? 'line' : 'bar',
+    kind: 'line',                      /* 거리·시간도 점이 있는 꺾은선 하나로 — 웹 전체 막대그래프 없음 (2026-11-30 요청) */
+    spanGaps: true,                    /* 기록이 없는 주·달은 건너뛰고 유효한 점끼리 이어 그립니다 */
+    gapZero: !(isPace || metric[0] === 'hr'),   /* 거리·시간의 0은 '안 뛴 칸'으로 보고 선을 끊지 않음 */
     color: metric[2],
     invert: isPace,
     labels: true,
     intAxis: metric[0] === 'hr',
     zero: !(isPace || metric[0] === 'hr'),
     fmt: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? runFmtKm(v, v >= 100 ? 0 : 1) : runFmtDurShort(v),
-    fmtAxis: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? String(Math.round(v)) : String(Math.round(v / 3600)) + 'h',
+    fmtAxis: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? String(Math.round(v)) :
+      /* 시간 눈금 — 반올림으로 같은 글씨(2h·2h)가 두 번 나오지 않게 소수 한 자리까지 (2026-11-30) */
+      (Math.abs(v / 3600 - Math.round(v / 3600)) < 0.05 ? String(Math.round(v / 3600)) : (v / 3600).toFixed(1)) + 'h',
     aria: '러닝 ' + metric[1] + ' ' + (RUN_GRAN_LABEL[unit] || '월별') + ' 차트',
-    xEvery: unit === 'month' ? 2 : 0,        /* 월별 X축은 2개월 간격 — 마지막(조회 기준) 달은 항상 표기 */
+    xAll: true,             /* 월별 X축에 모든 달 글자를 겹치지 않게 다 보여줍니다 (2026-11-30 요청) */
     empty: '이 기간에 러닝 기록이 없습니다'
   });
   /* 마지막 값 요약 */
@@ -16286,7 +16349,8 @@ function runDetailRender(){
     color: dfn[3],
     labels: true,
     zero: sum,
-    xEvery: 2,                                 /* 월별 X축 2개월 간격 — 조회 기준(마지막) 달은 항상 표기 */
+    spanGaps: true,                            /* 기록 없는 달은 건너뛰고 유효한 달끼리 이어 그립니다 */
+    xAll: true,                                /* 월별 X축에 모든 달 표기 (2026-11-30 요청) */
     intAxis: !(dfn[0] === 'stride' || dfn[0] === 'te'),
     labelFmt: v => dfn[0] === 'stride' ? v.toFixed(2) : dfn[0] === 'te' ? v.toFixed(1) : String(Math.round(v)),
     fmt: v => {
