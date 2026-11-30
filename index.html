@@ -2616,10 +2616,10 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
        공개 저장소·공개 페이지에는 개인 러닝 자료를 넣지 않습니다. -->
   <section class="cv-run run-bar" aria-label="러닝 기간 선택과 요약">
     <nav class="run-perseg" id="runPeriod" role="group" aria-label="요약 기간">
-      <button type="button" data-run-period="day" class="on" aria-selected="true">일별</button>
-      <button type="button" data-run-period="week" aria-selected="false">주별</button>
-      <button type="button" data-run-period="month" aria-selected="false">월별</button>
-      <button type="button" data-run-period="year" aria-selected="false">연별</button>
+      <button type="button" data-run-period="today" class="on" aria-selected="true">오늘</button>
+      <button type="button" data-run-period="week" aria-selected="false">이번주</button>
+      <button type="button" data-run-period="month" aria-selected="false">이번달</button>
+      <button type="button" data-run-period="year" aria-selected="false">올해</button>
     </nav>
     <div class="run-range" id="runRange">가민 자료를 불러오는 중…</div>
     <div class="run-kpis" id="runKpis"></div>
@@ -15694,7 +15694,7 @@ function stkBind(){
 const RUN_KEY = 'cardLedger.running.v1';
 const RUN_UI_KEY = 'cardLedger.running.ui.v1';
 let RUN = {runs: [], pb: {}, updatedAt: '', count: 0, period: {}, totals: {}};
-let RUN_UI = {period: 'day', mainMetric: 'pace', mainGran: 'month', detail: 'cad', calMonth: '', day: ''};
+let RUN_UI = {period: 'today', mainMetric: 'pace', mainGran: 'month', detail: 'cad', calMonth: '', day: ''};
 
 const RUN_METRICS = [
   ['pace', '평균 페이스', '#2f6fed'],
@@ -15713,6 +15713,9 @@ const RUN_DETAILS = [
   ['te', '훈련 효과', '유산소', '#16a34a']
 ];
 const RUN_SUM_DETAIL = {elev: 1, cal: 1};   /* 합계로 보는 지표 */
+/* 요약 기간 버튼 — 오늘 / 이번주 / 이번달 / 올해 (2026-11-30 요청) */
+const RUN_PERIOD_LABEL = {today: '오늘', week: '이번주', month: '이번달', year: '올해'};
+const RUN_GRAN_LABEL = {day: '일별', week: '주별', month: '월별', year: '연별'};
 
 /* ---------- 값 서식 ---------- */
 function runPad2(n){ return (n < 10 ? '0' : '') + n; }
@@ -15765,6 +15768,9 @@ function runLoad(){
     const u = JSON.parse(localStorage.getItem(RUN_UI_KEY) || 'null');
     if (u && typeof u === 'object') RUN_UI = Object.assign(RUN_UI, u);
   } catch(e){}
+  /* 예전 저장값(요약 기간 '일별'=day)이 남아 있어도 새 버튼에 맞춰 정리합니다 (2026-11-30) */
+  if (RUN_UI.period === 'day') RUN_UI.period = 'today';
+  if (!RUN_PERIOD_LABEL[RUN_UI.period]) RUN_UI.period = 'today';
 }
 function runSave(){ try { localStorage.setItem(RUN_KEY, JSON.stringify(RUN)); } catch(e){} }
 function runSaveUi(){ try { localStorage.setItem(RUN_UI_KEY, JSON.stringify(RUN_UI)); } catch(e){} }
@@ -15802,15 +15808,15 @@ function runStats(list){
   });
   return {n: n, km: km, sec: sec, pace: km > 0 ? sec / km : null, hr: hrSec ? hrTot / hrSec : null};
 }
+/* 요약 기간 범위 — 오늘 / 이번 주(월요일~오늘) / 이번 달(1일~말일) / 올해(1월 1일~12월 31일) (2026-11-30) */
 function runWindow(period){
   const to = runToday(), from = new Date(to);
-  if (period === 'week'){ from.setDate(from.getDate() - 83); return {from, to}; }
-  if (period === 'month'){ from.setFullYear(from.getFullYear() - 1); from.setDate(from.getDate() + 1); return {from, to}; }
-  if (period === 'year') return {from: null, to};
-  from.setDate(from.getDate() - 29);
-  return {from, to};
+  if (period === 'week'){ from.setDate(from.getDate() - ((from.getDay() + 6) % 7)); return {from, to}; }
+  if (period === 'month'){ from.setDate(1); return {from, to}; }
+  if (period === 'year'){ from.setMonth(0, 1); return {from, to: new Date(to.getFullYear(), 11, 31)}; }
+  return {from: to, to};                    /* 오늘 */
 }
-/* 단위별 묶음 — day: 최근 30일 / week: 최근 12주 / month: 최근 12개월 / year: 전체 연도 */
+/* 단위별 묶음 — day: 러닝을 뛴 날짜 전부 / week: 최근 12주 / month: 최근 12개월 / year: 전체 연도 */
 function runAgg(unit){
   const today = runToday(), out = [];
   if (unit === 'day'){
@@ -15821,11 +15827,11 @@ function runAgg(unit){
       if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
       map.set(r.date, cur);
     });
-    for (let i = 29; i >= 0; i--){
-      const d = new Date(today); d.setDate(d.getDate() - i);
-      const key = runYmd(d), v = map.get(key);
-      out.push(runBucket(key, (d.getMonth() + 1) + '/' + d.getDate(), v, d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일'));
-    }
+    /* 빈 날짜 칸을 깔지 않고, 실제 러닝을 뛴 날짜만 X축에 올립니다 (2026-11-30 요청) */
+    Array.from(map.keys()).sort().forEach(key=>{
+      const d = runParseDay(key); if (!d) return;
+      out.push(runBucket(key, (d.getMonth() + 1) + '/' + d.getDate(), map.get(key), d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일'));
+    });
     return out;
   }
   if (unit === 'week'){
@@ -15843,7 +15849,7 @@ function runAgg(unit){
     for (let i = 11; i >= 0; i--){
       const d = new Date(start); d.setDate(d.getDate() - i * 7);
       const key = runYmd(d), v = map.get(key);
-      out.push(runBucket(key, (d.getMonth() + 1) + '/' + d.getDate(), v, (d.getMonth() + 1) + '월 ' + d.getDate() + '일 주'));
+      out.push(runBucket(key, runWeekLabel(d), v, d.getFullYear() + '년 ' + runWeekLabel(d) + ' (' + (d.getMonth() + 1) + '.' + d.getDate() + ' 시작)'));
     }
     return out;
   }
@@ -15876,6 +15882,12 @@ function runAgg(unit){
   keys.forEach(k=> out.push(runBucket(k, k + '년', map.get(k), k + '년')));
   return out;
 }
+/* 그 주(월요일 시작)가 속한 달의 몇째 주인지 — '11월1주' 형식 (2026-11-30) */
+function runWeekLabel(d){
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const wk = Math.ceil((d.getDate() + first.getDay()) / 7);
+  return (d.getMonth() + 1) + '월' + wk + '주';
+}
 function runBucket(key, label, v, full){
   if (!v) return {key: key, label: label, full: full, km: 0, sec: 0, n: 0, pace: null, hr: null};
   return {key: key, label: label, full: full, km: v.km, sec: v.sec, n: v.n,
@@ -15894,16 +15906,22 @@ function runSummaryRender(){
   const w = runWindow(RUN_UI.period);
   const list = runInRange(w.from, w.to);
   const st = runStats(list);
-  const rangeTxt = RUN_UI.period === 'year'
-    ? '전체 ' + all[0].date + ' ~ ' + all[all.length - 1].date
-    : '최근 ' + (RUN_UI.period === 'day' ? '30일' : RUN_UI.period === 'week' ? '12주' : '12개월') + ' · ' + runYmd(w.from) + ' ~ ' + runYmd(w.to);
-  if (rg) rg.textContent = rangeTxt + ' · ' + st.n + '회';
+  const a = runYmd(w.from), b = runYmd(w.to);
+  const rangeTxt = (RUN_PERIOD_LABEL[RUN_UI.period] || '오늘') + ' · ' +
+    (a === b ? runFmtDate(a) : runFmtMd(a) + ' ~ ' + runFmtMd(b));
+  if (rg) rg.textContent = rangeTxt + (st.n ? ' · ' + st.n + '회' : ' · 기록 없음');
   if (!el) return;
-  const tiles = [
-    ['평균 심박수', st.hr ? Math.round(st.hr) : '—', 'bpm', st.n ? st.n + '회 기준' : '기록 없음'],
+  const tiles = st.n ? [
+    ['평균 심박수', st.hr ? Math.round(st.hr) : '—', 'bpm', st.n + '회 기준'],
     ['평균 페이스', st.pace ? runFmtPace(st.pace) : '—', '/km', st.km ? runFmtKm(st.km, 1) + ' km 기준' : '기록 없음'],
-    ['총 거리', st.km ? runFmtKm(st.km, 1) : '0', 'km', st.n ? '러닝 ' + st.n + '회' : '기록 없음'],
-    ['총 시간', st.sec ? runFmtHm(st.sec) : '0:00', '', st.sec ? runFmtDurShort(st.sec) : '기록 없음']
+    ['총 거리', runFmtKm(st.km, 1), 'km', '러닝 ' + st.n + '회'],
+    ['총 시간', runFmtHm(st.sec), '', runFmtDurShort(st.sec)]
+  ] : [
+    /* 그 기간에 러닝이 없으면 숫자를 비워 둡니다 — 0처럼 보이는 값 대신 '—' (2026-11-30) */
+    ['평균 심박수', '—', 'bpm', '기록 없음'],
+    ['평균 페이스', '—', '/km', '기록 없음'],
+    ['총 거리', '—', 'km', '기록 없음'],
+    ['총 시간', '—', '', '기록 없음']
   ];
   el.innerHTML = tiles.map(t=>
     '<div class="run-kpi"><span class="k">' + t[0] + '</span>' +
@@ -16043,8 +16061,10 @@ function runChart(host, cfg){
   const small = baseW < 440;
   const labelsOn = cfg.labels === true;    /* 점마다 값 라벨 (2026-11-30 요청) */
   const labelFs = small ? 9 : 10;
-  /* 라벨이 겹치지 않을 만큼 칸을 넓히고, 화면보다 넓으면 가로로 스크롤합니다 */
-  const minSlot = labelsOn ? (cfg.minSlot || (small ? 26 : 34)) : 0;
+  /* 라벨이 겹치지 않을 만큼 칸을 넓히고, 화면보다 넓으면 가로로 스크롤합니다.
+     X축 글자가 가장 긴 것도 잘리지 않게 칸 폭을 잡습니다 — 일별 11/29 처럼 (2026-11-30) */
+  const labelMaxW = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1) * (small ? 9 : 9.5) * 0.58 + 8;
+  const minSlot = labelsOn ? Math.max(cfg.minSlot || (small ? 26 : 34), Math.ceil(labelMaxW)) : 0;
   const pad = {l: small ? 36 : 46, r: 12, t: labelsOn ? (small ? 22 : 24) : 14, b: 26};
   const W = Math.max(baseW, Math.round(pad.l + pad.r + minSlot * items.length));
   const H = cfg.h || (small ? 186 : 232);
@@ -16153,9 +16173,14 @@ function runChart(host, cfg){
   const maxLab = small ? 4 : 6;
   const labelNeed = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1) * (small ? 9 : 9.5) * 0.58 + 6;
   const xStep = slot >= labelNeed ? 1 : Math.max(1, Math.ceil(n / maxLab));
+  const xEvery = cfg.xEvery > 1 ? cfg.xEvery : 0;   /* 예: 월별 2 → 2개월마다, 마지막(현재) 달은 반드시 */
   items.forEach((it, i)=>{
-    if (i % xStep !== 0 && i !== n - 1) return;
-    if (xStep > 1 && i !== n - 1 && (n - 1 - i) < xStep * 0.6) return;
+    if (xEvery){
+      if ((n - 1 - i) % xEvery !== 0) return;
+    } else {
+      if (i % xStep !== 0 && i !== n - 1) return;
+      if (xStep > 1 && i !== n - 1 && (n - 1 - i) < xStep * 0.6) return;
+    }
     svg += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="' + (small ? 9 : 9.5) +
       '" font-weight="600" fill="#4b5563">' + esc(it.label) + '</text>';
   });
@@ -16163,6 +16188,9 @@ function runChart(host, cfg){
   if (hscroll){
     el.innerHTML = '<div class="run-hscroll"><div class="run-axiscol"><svg width="' + pad.l + '" height="' + H + '" aria-hidden="true">' + axisSvg + '</svg></div>' +
       '<div class="run-hinner">' + svg + '</div></div>';
+    /* 처음 열 때 가장 최근 점이 보이도록 오른쪽 끝에서 시작 — 일별은 날짜가 많아 스크롤이 깁니다 (2026-11-30) */
+    const hb = el.querySelector('.run-hinner');
+    if (hb) hb.scrollLeft = hb.scrollWidth;
   } else {
     el.innerHTML = svg;
   }
@@ -16183,13 +16211,13 @@ function runMainRender(){
       '" data-run-metric="' + m[0] + '">' + m[1] + '</button>').join('');
   }
   if (grans){
-    grans.innerHTML = [['day', '일별'], ['month', '월별'], ['year', '연별']].map(g=>
+    grans.innerHTML = [['day', '일별'], ['week', '주별'], ['month', '월별'], ['year', '연별']].map(g=>
       '<button type="button" class="run-chip sub' + (RUN_UI.mainGran === g[0] ? ' on' : '') + '" data-run-gran="' + g[0] + '">' + g[1] + '</button>').join('');
   }
   const metric = RUN_METRICS.filter(m=> m[0] === RUN_UI.mainMetric)[0] || RUN_METRICS[0];
   const unit = RUN_UI.mainGran;
   const buckets = runAgg(unit);
-  if (hint) hint.textContent = metric[1] + ' · ' + (unit === 'day' ? '일별' : unit === 'month' ? '월별' : '연별');
+  if (hint) hint.textContent = metric[1] + ' · ' + (RUN_GRAN_LABEL[unit] || '월별');
   const items = buckets.map(b=> ({
     label: b.label,
     full: b.full,
@@ -16207,7 +16235,8 @@ function runMainRender(){
     zero: !(isPace || metric[0] === 'hr'),
     fmt: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? runFmtKm(v, v >= 100 ? 0 : 1) : runFmtDurShort(v),
     fmtAxis: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? String(Math.round(v)) : String(Math.round(v / 3600)) + 'h',
-    aria: '러닝 ' + metric[1] + ' ' + (unit === 'day' ? '일별' : unit === 'month' ? '월별' : '연별') + ' 차트',
+    aria: '러닝 ' + metric[1] + ' ' + (RUN_GRAN_LABEL[unit] || '월별') + ' 차트',
+    xEvery: unit === 'month' ? 2 : 0,        /* 월별 X축은 2개월 간격 — 마지막(조회 기준) 달은 항상 표기 */
     empty: '이 기간에 러닝 기록이 없습니다'
   });
   /* 마지막 값 요약 */
@@ -16257,6 +16286,7 @@ function runDetailRender(){
     color: dfn[3],
     labels: true,
     zero: sum,
+    xEvery: 2,                                 /* 월별 X축 2개월 간격 — 조회 기준(마지막) 달은 항상 표기 */
     intAxis: !(dfn[0] === 'stride' || dfn[0] === 'te'),
     labelFmt: v => dfn[0] === 'stride' ? v.toFixed(2) : dfn[0] === 'te' ? v.toFixed(1) : String(Math.round(v)),
     fmt: v => {
@@ -16304,6 +16334,14 @@ function runRender(){
 
 function runBind(){
   const period = $('#runPeriod');
+  if (period){
+    /* 저장된 기간(today/week/month/year)에 맞춰 버튼 표시를 맞춥니다 (2026-11-30) */
+    period.querySelectorAll('button[data-run-period]').forEach(x=>{
+      const on = x.dataset.runPeriod === RUN_UI.period;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
   if (period) period.addEventListener('click', ev=>{
     const b = ev.target.closest('button[data-run-period]');
     if (!b) return;
