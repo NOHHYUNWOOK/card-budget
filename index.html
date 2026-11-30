@@ -1996,6 +1996,7 @@ body[data-view="run"] #monthSeg,body[data-view="run"] #jumpNav{display:none!impo
 body[data-view="run"] #btnCardCfg,body[data-view="run"] #btnAccCfg,body[data-view="run"] #btnStockCfg{display:none!important}
 body[data-view="run"] .cv-card,body[data-view="run"] .cv-bank,body[data-view="run"] .cv-stock,body[data-view="run"] .cv-settle{display:none!important}
 body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="stock"] .cv-run,body[data-view="settle"] .cv-run{display:none!important}
+body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="stock"] .run-duo,body[data-view="settle"] .run-duo{display:none!important}
 
 .run-bar{display:flex;flex-direction:column;gap:10px;padding:2px 0 0}
 .run-perseg{display:inline-flex;background:#e7eaf1;border-radius:12px;padding:3px;gap:2px;align-self:flex-start;max-width:100%}
@@ -2037,6 +2038,13 @@ body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="st
 }
 
 /* --- 달력 --- */
+/* --- 달력 헤더: 제목 옆에 그 달 횟수·거리(크고 짙게) + 월 이동 (2026-11-30) --- */
+#runCalCard .card-head{gap:8px 12px}
+.run-calttl{display:flex;align-items:baseline;gap:10px;flex:1 1 auto;min-width:0;flex-wrap:wrap}
+.run-calttl h2{flex:none}
+.run-calsum{font-size:14.5px;font-weight:800;color:#111;letter-spacing:-.01em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.25}
+.run-calsum:empty{display:none}
 .run-calnav{display:inline-flex;align-items:center;gap:4px;margin-left:auto}
 .run-calnav button{border:1px solid var(--line);background:#fff;border-radius:9px;min-width:28px;height:28px;padding:0 6px;
   font-size:14px;font-weight:800;color:var(--ink2);line-height:1;display:inline-flex;align-items:center;justify-content:center}
@@ -2068,6 +2076,18 @@ body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="st
 .run-cell:not(.empty):hover{background:#eef2fb}
 .run-calday{padding:2px 16px 16px;display:flex;flex-direction:column;gap:6px}
 .run-calday:empty{display:none}
+/* --- PB·달력 배치: 모바일은 세로 1열 그대로, PC(넓은 화면)는 한 줄 2열 (2026-11-30) --- */
+.run-duo{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:1024px){
+  .run-duo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+  .run-duo > .card{display:flex;flex-direction:column;min-width:0}
+  .run-duo > #runCalCard > *{flex:none}
+  .run-duo .run-pb{flex:1 1 auto;justify-content:space-between}
+  .run-duo .run-pbt{padding:12px 14px}
+  .run-duo .run-pbt .v{font-size:21px}
+  #runCalCard .card-head{flex-wrap:nowrap}
+}
+
 .run-dayrow{display:flex;align-items:center;gap:8px;background:#f8f9fc;border:1px solid #eceff5;border-radius:11px;padding:8px 11px}
 .run-dayrow .t{font-size:12.5px;font-weight:750;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .run-dayrow .n{font-size:11.5px;font-weight:650;color:var(--ink2);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
@@ -2581,6 +2601,8 @@ body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="st
     <div class="run-kpis" id="runKpis"></div>
   </section>
 
+  <!-- PC(넓은 화면)에서는 PB·달력을 한 줄 2열로, 모바일은 지금처럼 세로 1열 (2026-11-30) -->
+  <div class="run-duo">
   <section class="card cv-run" id="runPbCard" aria-label="퍼스널 베스트">
     <div class="card-head"><h2>🏆 퍼스널 베스트 (PB)</h2><span class="hint" id="runPbHint">가민 개인 기록</span></div>
     <div class="run-pb" id="runPb"></div>
@@ -2588,7 +2610,10 @@ body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="st
 
   <section class="card cv-run" id="runCalCard" aria-label="러닝 달력">
     <div class="card-head">
-      <h2>📅 러닝 달력</h2>
+      <div class="run-calttl">
+        <h2>📅 러닝 달력</h2>
+        <span class="run-calsum" id="runCalHint"></span>
+      </div>
       <div class="run-calnav">
         <button type="button" id="runCalPrev" aria-label="지난 달">‹</button>
         <span class="run-calt" id="runCalTitle">—</span>
@@ -2599,12 +2624,12 @@ body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="st
       </div>
     </div>
     <div class="run-calwrap">
-      <div class="run-range" id="runCalHint" style="padding:0 0 6px"></div>
       <div class="run-calhead"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
       <div class="run-cal" id="runCal"></div>
     </div>
     <div class="run-calday" id="runCalDay"></div>
   </section>
+  </div>
 
   <section class="card cv-run" id="runMainCard" aria-label="주요 관심사 차트">
     <div class="card-head"><h2>📊 주요 관심사</h2><span class="hint" id="runMainHint">평균 페이스 · 월별</span></div>
@@ -15799,8 +15824,7 @@ function runPbRender(){
   let html = '';
   if (pb.km5) html += item('5 km', pb.km5.time, '', pb.km5.pace + ' /km · ' + runFmtDate(pb.km5.date));
   if (pb.km10) html += item('10 km', pb.km10.time, '', pb.km10.pace + ' /km · ' + runFmtDate(pb.km10.date));
-  if (pb.mile) html += item('최고 기록', pb.mile.time, '', '1 mi · ' + runFmtDate(pb.mile.date));
-  if (pb.lap) html += item('최고 랩 페이스', runFmtPace(pb.lap.paceSec), '/km', '1 km 최고 · ' + runFmtDate(pb.lap.date));
+  if (pb.lap) html += item('Best 랩페이스', runFmtPace(pb.lap.paceSec), '/km', '1 km 최고 · ' + runFmtDate(pb.lap.date));
   if (pb.longest) html += item('최장 거리', runFmtKm(pb.longest.km, 2), 'km', runFmtDate(pb.longest.date));
   el.innerHTML = html;
   if (hint) hint.textContent = '가민 개인 기록' + (RUN.updatedAt ? ' · ' + String(RUN.updatedAt).slice(0, 10) : '');
