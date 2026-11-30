@@ -16142,7 +16142,7 @@ function runChart(host, cfg){
         '" font-weight="700" fill="' + (fill || '#111827') + '" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">' + esc(txt) + '</text>';
     };
     items.forEach((it, i)=>{
-      if (it.value == null || !isFinite(it.value)) return;
+      if (it.value == null || !isFinite(it.value) || !(it.value > 0)) return;   /* 0은 라벨 생략 — 빈 눈금만 어지럽힙니다 */
       const txt = cfg.labelFmt ? cfg.labelFmt(it.value) : cfg.fmt(it.value);
       const fill = (i === n - 1) ? color : '#111827';
       put(x(i), y(it.value) - (cfg.kind === 'bar' ? 6 : 7), txt, fill);
