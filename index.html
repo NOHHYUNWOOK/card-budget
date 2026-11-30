@@ -11252,10 +11252,18 @@ function isTransferRow(r){
    저장 모양(새 형식): rowOrder = {'우리은행': [항목, ...], ...}, rowOrderAt = {'우리은행': 시각, ...}
    저장은 이 기기(localStorage)와 비공개 저장소 bank-YYYY-MM.json(rowOrder·rowOrderAt)에 함께 남고,
    기기끼리 다를 때는 그 계좌를 더 나중에 바꾼 쪽(rowOrderAt)을 따릅니다. */
+/* 항목 순서에서 쓸 수 있는 이름만 남깁니다.
+   예전에는 빈 맞춤 칸 자리를 '\u0000'(SC_GAP)로 저장했는데, 그 값이 저장소 파일(bank-YYYY-MM.json)에
+   그대로 실려 나가 다른 도구·다른 기기에서 읽기 나쁘고 순서 정보로도 쓸모가 없어
+   2026-12-01부터는 저장하지 않습니다. 예전 파일에 남은 값은 읽을 때 여기서 걸러냅니다. */
+function bankOrderClean(list){
+  return (Array.isArray(list) ? list : []).filter(x=> typeof x === 'string' && x && x !== SC_GAP &&
+    !/[\u0000-\u001f\u007f]/.test(x)).slice(0, 60);
+}
 function bankRowOrder(month, acc){
   const d = BANK.months[month];
   const o = d && d.rowOrder && d.rowOrder[acc];
-  return Array.isArray(o) ? o.filter(x=> typeof x === 'string' && x) : [];
+  return bankOrderClean(o);
 }
 function bankOrderRows(rows, order){
   if (!order || !order.length) return rows;
@@ -11272,7 +11280,7 @@ function bankSetRowOrder(month, acc, names){
   const d = ensureBankDoc(month);
   if (!d.rowOrder || typeof d.rowOrder !== 'object' || Array.isArray(d.rowOrder)) d.rowOrder = {};
   if (!d.rowOrderAt || typeof d.rowOrderAt !== 'object' || Array.isArray(d.rowOrderAt)) d.rowOrderAt = {};
-  d.rowOrder[acc] = (names || []).filter(x=> typeof x === 'string' && x).slice(0, 60);
+  d.rowOrder[acc] = bankOrderClean(names);
   d.rowOrderAt[acc] = nowIso();
   d.updatedAt = nowIso();
 }
@@ -11282,7 +11290,7 @@ function bankRowOrderCopy(month){
   const src = (d.rowOrder && typeof d.rowOrder === 'object') ? d.rowOrder : {};
   Object.keys(src).forEach(a=>{
     if (!Array.isArray(src[a])) return;
-    const q = src[a].filter(x=> typeof x === 'string' && x).slice(0, 60);
+    const q = bankOrderClean(src[a]);
     if (q.length) o[a] = q;
   });
   return o;
@@ -11568,6 +11576,39 @@ function bankCarryVirtual(month, account){
     name: CARRY_ITEM, amount: cv.act, memo: monthLabel(cv.src).replace(/^\d{4}년 /, '') + ' 총합 자동',
     carry: true, virtual: true, order: -1};
 }
+/* 이월금 연동값을 이 달 문서(rows·budgets)에도 그대로 적어 둡니다 (2026-12-01)
+   · 실행 이월금(rows 의 carry 줄)  = 직전 달 실행 잔액
+   · 예산 이월금(budgets['이월금']) = 직전 달 예산 총합
+   화면은 늘 계산값을 쓰지만, 저장소 파일(bank-YYYY-MM.json)에는 예전에 만들어진 값이 그대로 남아
+   다른 기기·다른 도구가 그 파일을 읽으면 화면과 다른 숫자를 보게 됩니다(2026-12-01 토스 모으기 404원 차이).
+   그래서 올리기 전에 저장 줄을 계산값으로 맞춰 두어 파일과 화면이 1원까지 같게 합니다. */
+function syncBankCarryStored(month){
+  const d = BANK.months[month];
+  if (!d || !Array.isArray(d.rows)) return false;
+  let ch = false;
+  BANK_ACCOUNTS.forEach(a=>{
+    const cv = bankCarryValue(month, a);
+    if (!cv.auto || cv.act == null) return;      /* 첫 달(직전 달 자료 없음)은 저장값을 그대로 씁니다 */
+    d.rows.forEach(r=>{
+      if (r.account !== a || !r.carry) return;
+      const want = Math.round(+cv.act || 0);
+      if (Math.round(+r.amount || 0) !== want){ r.amount = want; r.editedAt = nowIso(); ch = true; }
+    });
+    if (a !== MAIN_ACC) return;                  /* 예산 열은 대표 계좌만 */
+    const wantBud = Math.round(+cv.bud || 0);
+    if (carryBudgetHas(d, a) && carryBudgetStored(d, a) === wantBud) return;
+    if (!d.budgets || typeof d.budgets !== 'object') d.budgets = {};
+    if (!d.budgets[a] || typeof d.budgets[a] !== 'object') d.budgets[a] = {};
+    d.budgets[a][CARRY_ITEM] = wantBud;
+    if (Object.prototype.hasOwnProperty.call(d.budgets[a], CARRY_ITEM_OLD)) delete d.budgets[a][CARRY_ITEM_OLD];
+    if (!d.budgetAt || typeof d.budgetAt !== 'object') d.budgetAt = {};
+    if (!d.budgetAt[a] || typeof d.budgetAt[a] !== 'object') d.budgetAt[a] = {};
+    d.budgetAt[a][CARRY_ITEM] = nowIso();
+    ch = true;
+  });
+  if (ch) d.updatedAt = nowIso();
+  return ch;
+}
 function bankRowsAll(month){
   const d = BANK.months[month];
   let rows = d ? d.rows.slice() : [];
@@ -11728,10 +11769,11 @@ function bankItemList(month, account){
   const d = BANK.months[month] || {};
   const b = (d.budgets || {})[account] || {};
   const rows = bankRowsAll(month).filter(r=> r.account === account);
-  /* 순서: 이 달 거래 줄에 나온 순서 → (예산만 있는 항목) → (거래·예산이 하나도 없으면) 기본 뼈대 */
+  /* 순서: 이 달 거래 줄에 나온 순서 → (예산만 있는 항목) → (거래·예산이 하나도 없으면) 기본 뼈대.
+     지운 항목(null)과 제어문자가 섞인 이름은 항목으로 세우지 않습니다 (2026-12-01) */
   const names = [];
   rows.forEach(r=>{ if (r.item && names.indexOf(r.item) < 0) names.push(r.item); });
-  Object.keys(b).forEach(k=>{ if (names.indexOf(k) < 0) names.push(k); });
+  Object.keys(b).forEach(k=>{ if (b[k] == null) return; if (/[\u0000-\u001f\u007f]/.test(k)) return; if (names.indexOf(k) < 0) names.push(k); });
   if (!names.length){
     /* 새 달 — 직전 달 예산 항목을 그대로 이어받습니다(고정 지출 템플릿) */
     const pd = BANK.months[ymShift(month, -1)];
@@ -12519,6 +12561,9 @@ function bankRenameItem(month, acc, oldName, newName){
   if (bf && Object.prototype.hasOwnProperty.call(bf, oldName)){ bf[newName] = bf[oldName]; delete bf[oldName]; }   /* 수식 원문도 함께 */
   const ba = d.budgetAt && d.budgetAt[acc];
   if (ba && Object.prototype.hasOwnProperty.call(ba, oldName)){ ba[newName] = ba[oldName]; delete ba[oldName]; }
+  /* 분류 ＋ 추가 로 정해 둔 수입/지출 방향도 이름을 따라 옮깁니다 (2026-12-01) */
+  const idr = d.itemDir && d.itemDir[acc];
+  if (idr && Object.prototype.hasOwnProperty.call(idr, oldName)){ idr[newName] = idr[oldName]; delete idr[oldName]; }
   /* 계좌이동 구분·방향도 이름을 따라 옮깁니다 (2026-11-25) */
   const trm = d.transfer && d.transfer[acc];
   if (trm && Object.prototype.hasOwnProperty.call(trm, oldName)){ trm[newName] = trm[oldName]; delete trm[oldName]; }
@@ -12546,6 +12591,8 @@ function bankDeleteItem(month, acc, item){
     d.budgetAt[acc][item] = nowIso();
   }
   if (d.budgetFormula && d.budgetFormula[acc]) delete d.budgetFormula[acc][item];
+  /* 그 항목에 정해 둔 수입/지출 방향(itemDir)도 함께 지웁니다 — 고아 설정이 남지 않게 (2026-12-01) */
+  if (d.itemDir && d.itemDir[acc] && Object.prototype.hasOwnProperty.call(d.itemDir[acc], item)) delete d.itemDir[acc][item];
   if (d.transfer && d.transfer[acc]){
     delete d.transfer[acc][item];
     if (!Object.keys(d.transfer[acc]).length) delete d.transfer[acc];
@@ -13547,6 +13594,8 @@ function markBankDirty(month, note){
 }
 function bankMonthPayload(month, remoteJson){
   const d = BANK.months[month] || {};
+  /* 이월금은 올리기 전에 계산값(직전 달 실행 잔액·예산 총합)으로 맞춰 둡니다 — 파일과 화면이 1원까지 같게 (2026-12-01) */
+  try { syncBankCarryStored(month); } catch(e){}
   const remoteDel = bankDeletesOf(remoteJson);
   /* 원격에서 지운 줄은 올리지 않습니다 — 옛 상태 기기가 삭제를 되살리지 못하게 (2026-11-25) */
   if (remoteDel.length && Array.isArray(d.rows) && d.rows.length){
@@ -13885,7 +13934,7 @@ function applyBankPayload(p){
     BANK_ACCOUNTS.forEach(a=>{
       const ro = p.rowOrder[a];
       if (!Array.isArray(ro)) return;
-      const names = ro.filter(x=> typeof x === 'string' && x).slice(0, 60);
+      const names = bankOrderClean(ro);
       if (!names.length) return;
       const ra = Date.parse(rAt[a] || '') || 0;
       const la = Date.parse(doc.rowOrderAt[a] || '') || 0;
@@ -14123,15 +14172,15 @@ function endSettleGrip(){
   if (g.el) g.el.classList.remove('dragging');
   document.body.classList.remove('dragactive');
   if (!g.moved){ renderBankItems(); return; }             /* 누르기만 했으면 그대로 */
-  /* 화면에 놓인 차례 그대로 저장 — 빈칸은 SC_GAP 표식으로 자리를 기억합니다 (2026-11-25) */
-  const toks = settleDropRows(g.group).map(el=> el.dataset.item ? el.dataset.item : SC_GAP);
+  /* 화면에 놓인 차례 그대로 저장 — 항목 이름만 남깁니다.
+     빈 맞춤 칸은 예전처럼 '\u0000' 표식을 저장하지 않고, 늘 총합 바로 위에 모아 그립니다 (2026-12-01) */
+  const toks = settleDropRows(g.group).map(el=> el.dataset.item).filter(x=> typeof x === 'string' && x);
   const month = bankCurrentMonth();
   const cur = bankRowOrder(month, g.acc);
   if (cur.join('|') === toks.join('|')){ renderBankItems(); return; }
   bankSetRowOrder(month, g.acc, toks);
   bankSave(); renderBankItems(); markBankDirty(month);
-  const gapN = toks.filter(x=> x === SC_GAP).length;
-  toast(g.acc + ' 항목 순서를 바꿨습니다' + (gapN ? ' · 빈칸 자리 포함' : '') + ' · 새로고침·다른 기기에도 같은 순서로 남습니다', 3200);
+  toast(g.acc + ' 항목 순서를 바꿨습니다 · 새로고침·다른 기기에도 같은 순서로 남습니다', 3200);
 }
 $('#bankItems').addEventListener('pointerdown', startSettleGrip);
 $('#bankItems').addEventListener('click', ev=>{
