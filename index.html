@@ -16057,8 +16057,9 @@ function runChart(host, cfg){
   let lo, hi, step;
   if (invert || cfg.zero === false){
     /* 값이 0에서 멀리 떨어진 지표(페이스·심박·케이던스)는 데이터 근처에서 눈금을 잡습니다 */
+    /* 1보다 작은 값(보포 m 등)도 눈금 간격을 잡을 수 있게 최소값을 낮춥니다 (2026-11-30) */
     const nice = v => {
-      const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
+      const pow = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-9))));
       const cand = cfg.intAxis ? [1, 2, 3, 4, 5, 6, 8, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
       for (const s of cand){ if (v <= pow * s) return pow * s; }
       return pow * 10;
@@ -16264,7 +16265,7 @@ function runDetailRender(){
       return Math.round(v) + ' ' + dfn[2];
     },
     fmtAxis: v => {
-      if (dfn[0] === 'stride') return v.toFixed(1);
+      if (dfn[0] === 'stride') return v.toFixed(2);
       if (dfn[0] === 'te') return v.toFixed(1);
       /* 1.5 같은 눈금은 소수 한 자리로 보여야 숫자가 고르게 보입니다 */
       return Number.isInteger(v) ? String(v) : v.toFixed(1);
