@@ -4650,7 +4650,14 @@ function renderBars(rows, sum){
     const d = vals.map((v, i)=> (i ? 'L' : 'M') + xAt(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
     svg += '<path d="'+d+'" fill="none" stroke="#2f6fed" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="animation:alineIn .45s ease-out both"/>';
   }
+  /* 카드사 이름 — 칸보다 넓으면 글씨를 줄여 겹치지 않게 (카드가 많을 때) */
+  const nameFs = (function(){
+    const base = small ? 10 : 11;
+    const w = cards.reduce((m, c)=> Math.max(m, runLabelW(shortCard(c), base)), 1);
+    return w <= slot - 8 ? base : Math.max(7, base * (slot - 8) / w);
+  })();
   /* 점·카드사 이름·금액 라벨 — 카드사 칸을 누르면 필터 */
+  const placed = [];   /* 금액 라벨이 서로 겹치면 자리를 옮기고, 그래도 안 되면 건너뜁니다 */
   cards.forEach((c, i)=>{
     const v = vals[i], cx = xAt(i), cy = y(v);
     const dim = F.cards.length && F.cards.indexOf(c) < 0;
@@ -4660,11 +4667,14 @@ function renderBars(rows, sum){
     const lw = runLabelW(label, lfs);
     const lx = Math.max(2, Math.min(W - lw - 2, cx - lw / 2));
     const hitW = slot;
+    const clash = yy => placed.some(r=> !(lx + lw < r.x0 || lx > r.x1 || (yy + 1) < r.y0 || (yy - lfs) > r.y1));
+    const ly = [cy - 8, cy - 8 - (lfs + 3), cy - 8 - (lfs + 3) * 2, cy + lfs + 6].find(t => !clash(t) && t >= lfs + 1);
+    if (ly != null) placed.push({x0: lx, x1: lx + lw, y0: ly - lfs, y1: ly + 1});
     svg += '<g data-card="'+esc(c)+'" style="cursor:pointer;opacity:'+(dim?0.4:1)+'">';
     svg += '<rect x="'+Math.max(0, cx-hitW/2).toFixed(1)+'" y="'+pad.t+'" width="'+Math.min(W, hitW).toFixed(1)+'" height="'+(ih+pad.b).toFixed(1)+'" fill="transparent"/>';
     svg += '<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+(on?4.2:3.2).toFixed(1)+'" fill="'+(on?cardColor(c):'#fff')+'" stroke="'+cardColor(c)+'" stroke-width="'+(on?2.4:1.8)+'" style="animation:alineDot .3s ease-out both"/>';
-    svg += '<text x="'+(lx + lw/2).toFixed(1)+'" y="'+(cy-8).toFixed(1)+'" text-anchor="middle" font-size="'+lfs+'" font-weight="700" fill="'+(on?'#1d4ed8':'#111827')+'" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">'+label+'</text>';
-    svg += '<text x="'+cx.toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" font-size="'+(small?10:11)+'" font-weight="'+(on?800:650)+'" fill="'+(on?'#1d4ed8':'#111827')+'">'+esc(shortCard(c))+'</text>';
+    svg += (ly == null ? '' : '<text x="'+(lx + lw/2).toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="middle" font-size="'+lfs+'" font-weight="700" fill="'+(on?'#1d4ed8':'#111827')+'" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">'+label+'</text>');
+    svg += '<text x="'+cx.toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" font-size="'+nameFs.toFixed(1)+'" font-weight="'+(on?800:650)+'" fill="'+(on?'#1d4ed8':'#111827')+'">'+esc(shortCard(c))+'</text>';
     svg += '<title>'+esc(c)+' '+fmt(v)+'원 · '+pctTxt(v,sum.total)+'</title>';
     svg += '</g>';
   });
