@@ -2137,6 +2137,49 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .run-hscroll .run-hinner::-webkit-scrollbar{height:6px}
 .run-hscroll .run-hinner::-webkit-scrollbar-thumb{background:#d8dee9;border-radius:3px}
 .run-hscroll .run-hinner svg{display:block}
+/* --- 주요 관심사 기간 선택: 달력 아이콘 + 시작일~종료일 + 적용 배지 (2026-11-30 요청) --- */
+#runMainCard .card-head .hint{margin-left:auto}
+.run-calbtn{border:1px solid var(--line);background:#fff;border-radius:9px;width:30px;height:28px;padding:0;
+  font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.run-calbtn:hover{background:#f4f6fa;border-color:#cfd8e6}
+.run-calbtn.on{background:#eaf1ff;border-color:#c9d9fb;box-shadow:inset 0 0 0 1px #c9d9fb}
+.run-rangepop{margin:10px 16px 0;padding:10px 12px;background:#f8f9fc;border:1px solid #e6eaf2;border-radius:12px;
+  display:flex;flex-direction:column;gap:9px}
+.run-rangepop[hidden]{display:none!important}
+.run-rangefields{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:6px}
+.run-rangef{display:flex;flex-direction:column;gap:3px;min-width:0}
+.run-rangef span{font-size:10.5px;font-weight:750;color:var(--ink2)}
+.run-rangef input{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:#fff;
+  padding:7px 8px;font-size:12.5px;font-weight:650;color:var(--ink);font-family:inherit}
+.run-rangetilde{font-size:12px;font-weight:800;color:#9aa3b2;padding-bottom:8px}
+.run-rangefoot{display:flex;gap:6px;justify-content:flex-end}
+.run-rangefoot button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 13px;
+  font-size:12px;font-weight:750;color:var(--ink2);font-family:inherit}
+.run-rangefoot button:hover{background:#f1f4fa}
+.run-rangefoot .run-rangego{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.run-rangefoot .run-rangego:hover{background:#1a45c0}
+.run-rangebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px 0}
+.run-rangebar[hidden]{display:none!important}
+.run-rangebadge{font-size:11.5px;font-weight:800;color:#1d4ed8;background:#eaf1ff;border:1px solid #c9d9fb;
+  border-radius:999px;padding:4px 10px;font-variant-numeric:tabular-nums}
+.run-rangeundo{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;
+  font-size:11.5px;font-weight:750;color:var(--ink2);font-family:inherit}
+.run-rangeundo:hover{background:#f4f6fa}
+.run-detailrange{display:block;width:100%;text-align:left;border:0;
+  background:transparent;padding:8px 16px 0;font-size:11px;font-weight:700;color:#1d4ed8;font-family:inherit;line-height:1.5}
+.run-detailrange[hidden]{display:none!important}
+.run-detailrange b{font-weight:800;font-variant-numeric:tabular-nums}
+.run-detailrange .run-rangetag{display:inline-block;margin-left:6px;border:1px solid #c9d9fb;background:#fff;border-radius:999px;padding:2px 8px;
+  font-size:10.5px;font-weight:750;color:#1d4ed8}
+@media (min-width:561px){
+  /* PC처럼 넓은 화면에서 날짜 칸이 화면 끝까지 늘어나지 않게 폭을 잡습니다 (2026-11-30) */
+  .run-rangepop{max-width:440px}
+  .run-rangefields{grid-template-columns:192px auto 192px;justify-content:flex-start;gap:8px}
+}
+@media (max-width:560px){
+  .run-rangepop{margin:8px 14px 0;padding:9px 10px}
+  .run-rangef input{font-size:12px;padding:6px 6px}
+}
 /* 🏋️ 인바디 패널 (2026-11-30) */
 .run-chip.dim{opacity:.55}
 .run-chip.sub.ib-other{margin-top:2px}
@@ -2720,7 +2763,27 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   </div>
 
   <section class="card cv-run" id="runMainCard" aria-label="주요 관심사 차트">
-    <div class="card-head"><h2>📊 주요 관심사</h2><span class="hint" id="runMainHint">평균 페이스 · 월별</span></div>
+    <div class="card-head">
+      <h2>📊 주요 관심사</h2>
+      <span class="hint" id="runMainHint">평균 페이스 · 월별</span>
+      <button type="button" class="run-calbtn" id="runMainCalBtn" aria-label="기간 선택 (시작일~종료일)"
+              aria-expanded="false" aria-controls="runRangePop" title="시작일~종료일 선택">📅</button>
+    </div>
+    <div class="run-rangepop" id="runRangePop" hidden>
+      <div class="run-rangefields">
+        <label class="run-rangef"><span>시작일</span><input type="date" id="runRangeFrom" aria-label="시작일"></label>
+        <span class="run-rangetilde">~</span>
+        <label class="run-rangef"><span>종료일</span><input type="date" id="runRangeTo" aria-label="종료일"></label>
+      </div>
+      <div class="run-rangefoot">
+        <button type="button" class="run-rangeundo" id="runRangeClear">초기화</button>
+        <button type="button" class="run-rangego" id="runRangeApply">적용</button>
+      </div>
+    </div>
+    <div class="run-rangebar" id="runRangeBar" hidden>
+      <span class="run-rangebadge" id="runRangeBadge"></span>
+      <button type="button" class="run-rangeundo" id="runRangeClear2">전체로 되돌리기</button>
+    </div>
     <div class="run-chiprow" id="runMainMetrics"></div>
     <div class="run-chiprow" id="runMainGran"></div>
     <div class="run-chartval" id="runMainVal"></div>
@@ -2729,6 +2792,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 
   <section class="card cv-run" id="runDetailCard" aria-label="세부 지표 차트">
     <div class="card-head"><h2>🔬 그 외 세부 지표</h2><span class="hint" id="runDetailHint">월별 평균</span></div>
+    <button type="button" class="run-detailrange" id="runDetailRange" hidden></button>
     <div class="run-chiprow scroll" id="runDetailMetrics"></div>
     <div class="run-chartval" id="runDetailVal"></div>
     <div class="run-plot" id="runDetailPlot"></div>
@@ -15829,7 +15893,8 @@ function stkBind(){
 const RUN_KEY = 'cardLedger.running.v1';
 const RUN_UI_KEY = 'cardLedger.running.ui.v1';
 let RUN = {runs: [], pb: {}, updatedAt: '', count: 0, period: {}, totals: {}};
-let RUN_UI = {period: 'today', mainMetric: 'pace', mainGran: 'month', detail: 'cad', calMonth: '', day: ''};
+/* from·to — 주요 관심사 달력에서 고른 기간(YYYY-MM-DD). 비어 있으면 전체 (2026-11-30) */
+let RUN_UI = {period: 'today', mainMetric: 'pace', mainGran: 'month', detail: 'cad', calMonth: '', day: '', from: '', to: ''};
 
 const RUN_METRICS = [
   ['pace', '평균 페이스', '#2f6fed'],
@@ -15906,6 +15971,13 @@ function runLoad(){
   /* 예전 저장값(요약 기간 '일별'=day)이 남아 있어도 새 버튼에 맞춰 정리합니다 (2026-11-30) */
   if (RUN_UI.period === 'day') RUN_UI.period = 'today';
   if (!RUN_PERIOD_LABEL[RUN_UI.period]) RUN_UI.period = 'today';
+  /* 기간 선택 값 정리 — 형식이 틀리면 버리고, 시작일이 종료일보다 뒤면 서로 바꿉니다 (2026-11-30) */
+  const okDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !!runParseDay(v);
+  RUN_UI.from = okDay(RUN_UI.from) ? String(RUN_UI.from) : '';
+  RUN_UI.to = okDay(RUN_UI.to) ? String(RUN_UI.to) : '';
+  if (RUN_UI.from && RUN_UI.to && RUN_UI.from > RUN_UI.to){
+    const x = RUN_UI.from; RUN_UI.from = RUN_UI.to; RUN_UI.to = x;
+  }
 }
 function runSave(){ try { localStorage.setItem(RUN_KEY, JSON.stringify(RUN)); } catch(e){} }
 function runSaveUi(){ try { localStorage.setItem(RUN_UI_KEY, JSON.stringify(RUN_UI)); } catch(e){} }
@@ -16050,12 +16122,47 @@ function runCmp(period, cur){
 function runDurAbs(sec){
   return sec < 60 ? Math.round(sec) + '초' : runFmtDurShort(sec);
 }
-/* 단위별 묶음 — day: 러닝을 뛴 날짜 전부 / week: 최근 12주 / month: 최근 12개월 / year: 전체 연도 */
+/* ---------- 기간 선택(시작일~종료일) — 주요 관심사 달력 아이콘 (2026-11-30 요청) ----------
+   · 고른 기간은 주요 관심사(일별·주별·월별·연별)와 그 외 세부 지표가 함께 봅니다. */
+function runRangeOn(){ return !!(RUN_UI.from || RUN_UI.to); }
+function runRangeBounds(){
+  return {from: RUN_UI.from ? runParseDay(RUN_UI.from) : null,
+          to: RUN_UI.to ? runParseDay(RUN_UI.to) : null};
+}
+/* 고른 기간에 든 러닝만 — 기간을 고르지 않았으면 전체 */
+function runRangeRuns(){
+  const rb = runRangeBounds();
+  if (!rb.from && !rb.to) return runAll();
+  return runAll().filter(r=>{
+    const d = runParseDay(r.date); if (!d) return false;
+    return (!rb.from || d >= rb.from) && (!rb.to || d <= rb.to);
+  });
+}
+/* '10.01 ~ 11.30' — 해가 다르면 연도까지 붙입니다 */
+function runRangeShort(rb){
+  rb = rb || runRangeBounds();
+  const md = d => (d.getMonth() + 1) + '.' + runPad2(d.getDate());
+  const full = d => d.getFullYear() + '.' + runPad2(d.getMonth() + 1) + '.' + runPad2(d.getDate());
+  if (rb.from && rb.to){
+    const same = rb.from.getFullYear() === rb.to.getFullYear();
+    return (same ? '' : rb.from.getFullYear() + '.') + md(rb.from) + ' ~ ' + (same ? '' : rb.to.getFullYear() + '.') + md(rb.to);
+  }
+  if (rb.from) return full(rb.from) + ' ~';
+  if (rb.to) return '~ ' + full(rb.to);
+  return '전체';
+}
+function runWeekStart(d){ const w = new Date(d); w.setDate(w.getDate() - ((w.getDay() + 6) % 7)); return w; }
+/* 달 칸 이름 — 기간을 골라 해가 바뀌면 '25.12'처럼 연도를 붙여 같은 달이 두 번 보이지 않게 (2026-11-30) */
+function runMonthLabel(d, withYear){ return withYear ? String(d.getFullYear()).slice(2) + '.' + (d.getMonth() + 1) : (d.getMonth() + 1) + '월'; }
+
+/* 단위별 묶음 — day: 러닝을 뛴 날짜 전부 / week: 최근 12주 / month: 최근 12개월 / year: 전체 연도
+   · 기간을 골랐으면 그 범위에 걸친 칸만 만듭니다 (2026-11-30 요청) */
 function runAgg(unit){
   const today = runToday(), out = [];
+  const rb = runRangeBounds(), src = runRangeRuns();
   if (unit === 'day'){
     const map = new Map();
-    runAll().forEach(r=>{
+    src.forEach(r=>{
       const cur = map.get(r.date) || {km: 0, sec: 0, hrSec: 0, hrTot: 0, n: 0};
       cur.km += +r.km || 0; cur.sec += +r.sec || 0; cur.n++;
       if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
@@ -16070,7 +16177,7 @@ function runAgg(unit){
   }
   if (unit === 'week'){
     const map = new Map();
-    runAll().forEach(r=>{
+    src.forEach(r=>{
       const d = runParseDay(r.date); if (!d) return;
       const ws = new Date(d); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));   /* 월요일 시작 */
       const key = runYmd(ws);
@@ -16079,9 +16186,20 @@ function runAgg(unit){
       if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
       map.set(key, cur);
     });
-    const start = new Date(today); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-    for (let i = 11; i >= 0; i--){
-      const d = new Date(start); d.setDate(d.getDate() - i * 7);
+    let start, end;
+    if (rb.from || rb.to){
+      /* 기간의 첫 주(월요일 시작) ~ 마지막 주 */
+      end = runWeekStart(rb.to || today);
+      const a = rb.from || (src.length ? runParseDay(src[0].date) : null) || today;
+      start = runWeekStart(a);
+      if (start > end) start = new Date(end);
+    } else {
+      end = runWeekStart(today);
+      start = new Date(end); start.setDate(start.getDate() - 11 * 7);
+    }
+    const weeks = Math.max(1, Math.min(260, Math.round((end - start) / 604800000) + 1));
+    for (let i = 0; i < weeks; i++){
+      const d = new Date(start); d.setDate(d.getDate() + i * 7);
       const key = runYmd(d), v = map.get(key);
       out.push(runBucket(key, runWeekLabel(d), v, d.getFullYear() + '년 ' + runWeekLabel(d) + ' (' + (d.getMonth() + 1) + '.' + d.getDate() + ' 시작)'));
     }
@@ -16089,29 +16207,49 @@ function runAgg(unit){
   }
   if (unit === 'month'){
     const map = new Map();
-    runAll().forEach(r=>{
+    src.forEach(r=>{
       const key = String(r.date).slice(0, 7);
       const cur = map.get(key) || {km: 0, sec: 0, hrSec: 0, hrTot: 0, n: 0};
       cur.km += +r.km || 0; cur.sec += +r.sec || 0; cur.n++;
       if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
       map.set(key, cur);
     });
-    for (let i = 11; i >= 0; i--){
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const key = d.getFullYear() + '-' + runPad2(d.getMonth() + 1);
-      out.push(runBucket(key, (d.getMonth() + 1) + '월', map.get(key), d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월'));
+    let s0, e0;
+    if (rb.from || rb.to){
+      /* 기간의 첫 달 ~ 마지막 달 */
+      const last = rb.to || today;
+      const a = rb.from || (src.length ? runParseDay(src[0].date) : null) || last;
+      s0 = a.getFullYear() * 12 + a.getMonth();
+      e0 = Math.min(last.getFullYear() * 12 + last.getMonth(), s0 + 240);
+    } else {
+      s0 = today.getFullYear() * 12 + today.getMonth() - 11;
+      e0 = today.getFullYear() * 12 + today.getMonth();
     }
+    const dates = [];
+    for (let m = s0; m <= e0; m++) dates.push(new Date(Math.floor(m / 12), m % 12, 1));
+    const crossYear = runRangeOn() && dates.length > 1 && dates[0].getFullYear() !== dates[dates.length - 1].getFullYear();
+    dates.forEach(d=>{
+      const key = d.getFullYear() + '-' + runPad2(d.getMonth() + 1);
+      out.push(runBucket(key, runMonthLabel(d, crossYear), map.get(key), d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월'));
+    });
     return out;
   }
   /* year */
   const map = new Map();
-  runAll().forEach(r=>{
+  src.forEach(r=>{
     const key = String(r.date).slice(0, 4);
     const cur = map.get(key) || {km: 0, sec: 0, hrSec: 0, hrTot: 0, n: 0};
     cur.km += +r.km || 0; cur.sec += +r.sec || 0; cur.n++;
     if (r.hr && r.sec){ cur.hrSec += +r.sec; cur.hrTot += (+r.hr) * (+r.sec); }
     map.set(key, cur);
   });
+  if (rb.from || rb.to){
+    const last = rb.to || today;
+    const a = rb.from || (src.length ? runParseDay(src[0].date) : null) || last;
+    for (let y = a.getFullYear(); y <= last.getFullYear(); y++)
+      out.push(runBucket(String(y), y + '년', map.get(String(y)), y + '년'));
+    return out;
+  }
   const keys = Array.from(map.keys()).sort();
   keys.forEach(k=> out.push(runBucket(k, k + '년', map.get(k), k + '년')));
   return out;
@@ -16317,9 +16455,13 @@ function runChart(host, cfg){
   /* 라벨이 겹치지 않을 만큼 칸을 넓히고, 화면보다 넓으면 가로로 스크롤합니다.
      X축 글자가 가장 긴 것도 잘리지 않게 칸 폭을 잡습니다 — 일별 11/29 처럼 (2026-11-30) */
   const labelMaxW = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1) * (small ? 9 : 9.5) * 0.58 + 8;
+  /* X축 전 칸 글자를 다 그릴지 — 7px 글씨로도 자리가 모자라면(넓은 기간의 주별처럼 칸이 많을 때) 간격을 띄웁니다 (2026-11-30) */
+  const xLen = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1);
+  const xAllFits = cfg.xAll === true &&
+    (baseW - (small ? 36 : 46) - 12) >= items.length * (xLen * 7 * 0.62 + 3);
   /* 월별처럼 모든 달 글자를 다 보여야 할 때(xAll)는 칸을 넓혀 스크롤하지 않고,
      글씨를 줄여 화면 안에 담습니다 — 그래서 minSlot을 강제하지 않습니다 (2026-11-30) */
-  const minSlot = (labelsOn && cfg.xAll !== true) ? Math.max(cfg.minSlot || (small ? 26 : 34), Math.ceil(labelMaxW)) : 0;
+  const minSlot = (labelsOn && !xAllFits) ? Math.max(cfg.minSlot || (small ? 26 : 34), Math.ceil(labelMaxW)) : 0;
   const pad = {l: small ? 36 : 46, r: 12, t: labelsOn ? (small ? 22 : 24) : 14, b: 26};
   const W = Math.max(baseW, Math.round(pad.l + pad.r + minSlot * items.length));
   const H = cfg.h || (small ? 186 : 232);
@@ -16332,7 +16474,14 @@ function runChart(host, cfg){
   const guides = (cfg.guides || []).filter(g=> g && isFinite(+g.value) && +g.value > 0)
     .map(g=> Object.assign({}, g, {value:+g.value}));
   const allv = vals.concat(guides.map(g=> g.value));
-  const lo0 = Math.min.apply(null, allv), hi0 = Math.max.apply(null, allv);
+  let lo0 = Math.min.apply(null, allv), hi0 = Math.max.apply(null, allv);
+  /* 값이 하나뿐이거나 모두 같을 때(기간을 한 달로 좁힌 경우 등) 눈금 네 칸이 모두 같은 숫자로 뭉개지지 않게
+     값 주위로 조금 넓혀 잡습니다 (2026-11-30) */
+  if (hi0 - lo0 < 1e-6){
+    const pad = Math.max(Math.abs(hi0) * 0.03, 1);
+    lo0 = lo0 > 0 ? lo0 - pad : 0;
+    hi0 = hi0 + pad;
+  }
   let lo, hi, step;
   if (invert || cfg.zero === false){
     /* 값이 0에서 멀리 떨어진 지표(페이스·심박·케이던스)는 데이터 근처에서 눈금을 잡습니다 */
@@ -16457,7 +16606,7 @@ function runChart(host, cfg){
     });
   }
   /* 가로축 글자 — 칸이 넓으면 전부, 좁으면 겹치지 않게 간격을 띄웁니다 */
-  const xAll = cfg.xAll === true;   /* 월별처럼 모든 칸의 글자를 다 보여야 할 때 (2026-11-30 요청) */
+  const xAll = xAllFits;   /* 월별처럼 모든 칸의 글자를 다 보여야 할 때 — 화면에 들어갈 때만 (2026-11-30 요청) */
   const xBaseFs = small ? 9 : 9.5;
   const maxLabLen = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1);
   const labelNeed = maxLabLen * xBaseFs * 0.58 + 6;
@@ -16533,7 +16682,7 @@ function runMainRender(){
       /* 시간 눈금 — 반올림으로 같은 글씨(2h·2h)가 두 번 나오지 않게 소수 한 자리까지 (2026-11-30) */
       (Math.abs(v / 3600 - Math.round(v / 3600)) < 0.05 ? String(Math.round(v / 3600)) : (v / 3600).toFixed(1)) + 'h',
     aria: '러닝 ' + metric[1] + ' ' + (RUN_GRAN_LABEL[unit] || '월별') + ' 차트',
-    xAll: unit !== 'day',   /* 주별·월별·연별 X축에 모든 글자를 겹치지 않게 다 보여줍니다 — 일별은 날짜가 많아 칸이 넓을 때만 (2026-11-30 요청) */
+    xAll: unit !== 'day',   /* 주별·월별·연별 X축에 모든 글자를 다 보여줍니다 — 칸이 많으면(넓은 기간) 겹치지 않게 간격을 띄웁니다 */
     empty: '이 기간에 러닝 기록이 없습니다'
   });
   /* 마지막 값 요약 */
@@ -16546,6 +16695,7 @@ function runMainRender(){
         '<small>' + unitTxt + '</small></span><span class="c">' + esc(last.full || last.label) + (last.n ? ' · ' + last.n + '회' : '') + '</span>';
     }
   }
+  runRangeRender();       /* 기간 배지·달력 아이콘 상태 (2026-11-30) */
 }
 
 /* ---------- 세부 지표 차트(5) ---------- */
@@ -16558,12 +16708,29 @@ function runDetailRender(){
   }
   const months = [];
   const today = runToday();
-  for (let i = 11; i >= 0; i--){
-    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-    months.push({key: d.getFullYear() + '-' + runPad2(d.getMonth() + 1), label: (d.getMonth() + 1) + '월'});
+  const rb = runRangeBounds(), rruns = runRangeRuns();
+  if (rb.from || rb.to){
+    /* 주요 관심사에서 고른 기간의 달 칸만 — 세부 지표도 같은 기간으로 연동 (2026-11-30 요청) */
+    const last = rb.to || today;
+    const a = rb.from || (rruns.length ? runParseDay(rruns[0].date) : null) || last;
+    const s0 = a.getFullYear() * 12 + a.getMonth();
+    const e0 = Math.min(last.getFullYear() * 12 + last.getMonth(), s0 + 240);
+    const dates = [];
+    for (let m = s0; m <= e0; m++) dates.push(new Date(Math.floor(m / 12), m % 12, 1));
+    const crossYear = dates.length > 1 && dates[0].getFullYear() !== dates[dates.length - 1].getFullYear();
+    dates.forEach(d=>{
+      months.push({key: d.getFullYear() + '-' + runPad2(d.getMonth() + 1), label: runMonthLabel(d, crossYear),
+                   full: d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월'});
+    });
+  } else {
+    for (let i = 11; i >= 0; i--){
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      months.push({key: d.getFullYear() + '-' + runPad2(d.getMonth() + 1), label: (d.getMonth() + 1) + '월',
+                   full: d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월'});
+    }
   }
   const byMonth = new Map();
-  runAll().forEach(r=>{
+  rruns.forEach(r=>{
     const key = String(r.date).slice(0, 7);
     if (!byMonth.has(key)) byMonth.set(key, []);
     byMonth.get(key).push(r);
@@ -16574,7 +16741,7 @@ function runDetailRender(){
     const nums = list.map(r=> +r[dfn[0]]).filter(v=> v != null && isFinite(v) && v > 0);
     let v = null;
     if (nums.length) v = sum ? nums.reduce((a, b)=> a + b, 0) : nums.reduce((a, b)=> a + b, 0) / nums.length;
-    return {label: m.label, full: m.key.replace('-', '년 ') + '월', value: v, n: nums.length};
+    return {label: m.label, full: m.full || (m.key.replace('-', '년 ') + '월'), value: v, n: nums.length};
   });
   if (hint) hint.textContent = dfn[1] + (sum ? ' · 월 합계' : ' · 월 평균') + ' (' + dfn[2] + ')';
   runChart(plot, {
@@ -16584,7 +16751,7 @@ function runDetailRender(){
     labels: true,
     zero: sum,
     spanGaps: true,                            /* 기록 없는 달은 건너뛰고 유효한 달끼리 이어 그립니다 */
-    xAll: true,                                /* 월별 X축에 모든 달 표기 (2026-11-30 요청) */
+    xAll: true,                                /* 월별 X축에 모든 달 표기 — 칸이 너무 많으면 차트가 알아서 간격 (2026-11-30 요청) */
     intAxis: !(dfn[0] === 'stride' || dfn[0] === 'te'),
     labelFmt: v => dfn[0] === 'stride' ? v.toFixed(2) : dfn[0] === 'te' ? v.toFixed(1) : String(Math.round(v)),
     fmt: v => {
@@ -16599,7 +16766,8 @@ function runDetailRender(){
       return Number.isInteger(v) ? String(v) : v.toFixed(1);
     },
     aria: '러닝 ' + dfn[1] + ' 월별 차트',
-    empty: dfn[1] + ' 기록이 아직 없습니다 (가민이 이 지표를 남기지 않은 활동 포함)'
+    empty: runRangeOn() ? '이 기간에 ' + dfn[1] + ' 기록이 없습니다'
+      : (dfn[1] + ' 기록이 아직 없습니다 (가민이 이 지표를 남기지 않은 활동 포함)')
   });
   const got = items.filter(it=> it.value != null);
   if (val){
@@ -16610,6 +16778,60 @@ function runDetailRender(){
       : '';
   }
   if (note) note.textContent = '가민 265가 남긴 세부 지표만 그립니다 — 실내 달리기·트레드밀은 고도·일부 지표가 비어 있습니다.';
+  runRangeRender();       /* 기간 연동 안내 (2026-11-30) */
+}
+
+/* ---------- 주요 관심사 기간 선택 동작 ---------- */
+function runRangeRender(){
+  const bar = $('#runRangeBar'), badge = $('#runRangeBadge'), btn = $('#runMainCalBtn'), det = $('#runDetailRange');
+  const on = runRangeOn();
+  if (bar) bar.hidden = !on;
+  if (badge && on) badge.textContent = '📅 ' + runRangeShort() + ' · ' + runRangeRuns().length + '회';
+  if (btn){
+    btn.classList.toggle('on', on);
+    btn.title = on ? '기간 ' + runRangeShort() + ' — 눌러서 바꾸기' : '시작일~종료일 선택';
+  }
+  if (det){
+    det.hidden = !on;
+    if (on) det.innerHTML = '🔗 주요 관심사와 같은 기간 <b>' + esc(runRangeShort()) + '</b>으로 그립니다' +
+      '<span class="run-rangetag">바꾸기</span>';
+  }
+}
+/* 달력 아이콘 → 시작일·종료일 고르기 (기본값은 지금 보고 있는 기간, 없으면 가민 첫 기록~오늘) */
+function runRangeOpen(open){
+  const pop = $('#runRangePop'), btn = $('#runMainCalBtn');
+  if (!pop) return;
+  const want = (open == null) ? pop.hidden : !!open;
+  if (want){
+    const all = runAll();
+    const first = all.length ? String(all[0].date).slice(0, 10) : '';
+    const today = runYmd(runToday());
+    const f = $('#runRangeFrom'), t = $('#runRangeTo');
+    if (f){ if (first) f.min = first; f.value = RUN_UI.from || first; }
+    if (t){ if (first) t.min = first; t.max = today; t.value = RUN_UI.to || today; }
+  }
+  pop.hidden = !want;
+  if (btn) btn.setAttribute('aria-expanded', want ? 'true' : 'false');
+}
+function runRangeApply(){
+  const f = $('#runRangeFrom'), t = $('#runRangeTo');
+  let from = (f && f.value) ? f.value : '', to = (t && t.value) ? t.value : '';
+  let swapped = false;
+  if (from && to && from > to){ const x = from; from = to; to = x; swapped = true; }
+  RUN_UI.from = from; RUN_UI.to = to; runSaveUi();
+  runRangeOpen(false);
+  runMainRender(); runDetailRender();
+  toast((swapped ? '시작일·종료일을 바꿔 ' : '') +
+    ((from || to) ? '📅 ' + runRangeShort() + ' 기간으로 봅니다' : '기간을 전체로 되돌렸어요'));
+}
+function runRangeClear(){
+  RUN_UI.from = ''; RUN_UI.to = '';
+  const f = $('#runRangeFrom'), t = $('#runRangeTo');
+  if (f) f.value = ''; if (t) t.value = '';
+  runSaveUi();
+  runRangeOpen(false);
+  runMainRender(); runDetailRender();
+  toast('기간을 전체로 되돌렸어요');
 }
 
 /* ---------- 전체 ---------- */
@@ -16675,6 +16897,37 @@ function runBind(){
     if (!b) return;
     RUN_UI.day = (RUN_UI.day === b.dataset.runDay) ? '' : b.dataset.runDay;
     runSaveUi(); runCalRender();
+  });
+  /* 주요 관심사 기간 — 달력 아이콘 · 적용 · 초기화 (2026-11-30 요청) */
+  const rBtn = $('#runMainCalBtn');
+  if (rBtn) rBtn.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    runRangeOpen();
+  });
+  const rPop = $('#runRangePop');
+  if (rPop){
+    rPop.addEventListener('click', ev=> ev.stopPropagation());
+    rPop.addEventListener('keydown', ev=>{
+      if (ev.key === 'Enter'){ ev.preventDefault(); runRangeApply(); }
+      if (ev.key === 'Escape'){ ev.preventDefault(); runRangeOpen(false); }
+    });
+  }
+  const rGo = $('#runRangeApply'); if (rGo) rGo.addEventListener('click', runRangeApply);
+  const rReset = $('#runRangeClear'); if (rReset) rReset.addEventListener('click', runRangeClear);
+  const rReset2 = $('#runRangeClear2'); if (rReset2) rReset2.addEventListener('click', runRangeClear);
+  /* 바깥을 누르거나 Esc 를 누르면 기간 고르개가 접힙니다 */
+  document.addEventListener('click', ()=>{ const p = $('#runRangePop'); if (p && !p.hidden) runRangeOpen(false); });
+  document.addEventListener('keydown', ev=>{
+    if (ev.key !== 'Escape') return;
+    const p = $('#runRangePop'); if (p && !p.hidden) runRangeOpen(false);
+  });
+  /* 세부 지표의 '같은 기간' 안내를 누르면 주요 관심사로 올라가 기간을 바꿀 수 있게 */
+  const rLink = $('#runDetailRange');
+  if (rLink) rLink.addEventListener('click', ()=>{
+    runRangeOpen(true);
+    const card = $('#runMainCard');
+    if (card && card.scrollIntoView) card.scrollIntoView({behavior: 'smooth', block: 'center'});
+    const f = $('#runRangeFrom'); if (f && f.focus) f.focus({preventScroll: true});
   });
   const prev = $('#runCalPrev'), next = $('#runCalNext'), sel = $('#runCalMonth');
   const shift = k => {
