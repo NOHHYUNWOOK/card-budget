@@ -1988,6 +1988,10 @@ body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view
 .stk-syncnote{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px;font-variant-numeric:tabular-nums}
 .stk-syncnote b{color:var(--ink2);font-weight:750}
 .stk-dot{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(255,255,255,.9),0 1px 4px rgba(16,24,40,.25);pointer-events:none}
+/* 주식 추이 점별 수치 — 기울어진 선 위에도 읽히게 흰 배경 (2026-11-30) */
+.stk-plbl{position:absolute;transform:translate(-50%,-125%);font-size:9.5px;font-weight:750;color:#111827;background:rgba(255,255,255,.86);border-radius:5px;padding:0 3px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.stk-plbl.last{color:#d92d20;background:rgba(255,255,255,.95)}
+@media (max-width:760px){.stk-plbl{font-size:9px}}
 
 
 /* ===================== 🏃 러닝 탭 (2026-11-29) ===================== */
@@ -2110,6 +2114,26 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .run-chartval .b small{font-size:11.5px;font-weight:700;color:var(--ink2);margin-left:2px;letter-spacing:0}
 .run-chartval .c{font-size:11.5px;font-weight:650;color:var(--ink2)}
 .run-note{padding:0 16px 12px;font-size:11px;font-weight:600;color:var(--ink2);line-height:1.5}
+/* 점별 수치 라벨을 모두 담기 위해 넓어진 차트는 가로로 스크롤 (2026-11-30) */
+.run-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.run-scroll::-webkit-scrollbar{height:6px}
+.run-scroll::-webkit-scrollbar-thumb{background:#d8dee9;border-radius:3px}
+/* 가로로 밀어 보는 차트 — Y축 글씨는 왼쪽에 따로 붙여 두고 그림만 스크롤 */
+.run-hscroll{display:flex;align-items:flex-start}
+.run-hscroll .run-axiscol{flex:0 0 auto}
+.run-hscroll .run-axiscol svg{display:block}
+.run-hscroll .run-hinner{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.run-hscroll .run-hinner::-webkit-scrollbar{height:6px}
+.run-hscroll .run-hinner::-webkit-scrollbar-thumb{background:#d8dee9;border-radius:3px}
+.run-hscroll .run-hinner svg{display:block}
+/* 🏋️ 인바디 패널 (2026-11-30) */
+.run-chip.dim{opacity:.55}
+.run-chip.sub.ib-other{margin-top:2px}
+#runInbodyMore{margin-top:-4px;padding-top:4px}
+#runInbodyMore .run-chip{font-size:11.5px}
+.ib-none{font-size:11.5px;font-weight:600;color:var(--ink2);padding:2px 2px 0}
+.run-chartval .c.up{color:#d92d20}
+.run-chartval .c.dn{color:#1d4ed8}
 
 </style>
 <script>
@@ -2645,6 +2669,16 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
     <div class="run-chartval" id="runDetailVal"></div>
     <div class="run-plot" id="runDetailPlot"></div>
     <div class="run-note" id="runDetailNote"></div>
+  </section>
+
+  <!-- 🏋️ 인바디 — 러닝 탭 맨 아래. 자료: 비공개 저장소 data/inbody.json (2026-11-30) -->
+  <section class="card cv-run" id="runInbodyCard" aria-label="인바디 체성분 변화">
+    <div class="card-head"><h2>🏋️ 인바디</h2><span class="hint" id="runInbodyHint">체성분 변화</span></div>
+    <div class="run-chiprow" id="runInbodyMetrics"></div>
+    <div class="run-chiprow sub" id="runInbodyMore" hidden></div>
+    <div class="run-chartval" id="runInbodyVal"></div>
+    <div class="run-plot" id="runInbodyPlot"></div>
+    <div class="run-note" id="runInbodyNote"></div>
   </section>
 </main>
 
@@ -4719,8 +4753,8 @@ function renderAnnualMileage(year){
   const selIdx = (isMonthSel(F.month) && String(F.month).slice(0,4) === String(year)) ? (+String(F.month).slice(5,7)) - 1 : -1;
   const W = Math.max(280, el.clientWidth || 640);
   const smallW = W < 460;
-  const H = smallW ? 212 : 250;
-  const pad = {l: smallW ? 38 : 54, r: smallW ? 12 : 18, t: 20, b: 26};
+  const H = smallW ? 226 : 262;
+  const pad = {l: smallW ? 38 : 54, r: smallW ? 12 : 18, t: 28, b: 26};
   const innerW = Math.max(60, W - pad.l - pad.r), innerH = H - pad.t - pad.b;
   const xAt = i => pad.l + innerW * (i/11);
   const xbw = innerW / 11;
@@ -4761,14 +4795,25 @@ function renderAnnualMileage(year){
     svg += '<circle cx="'+xAt(i).toFixed(1)+'" cy="'+yAt(vals[i]).toFixed(1)+'" r="'+(sel?5:3.8)+'" fill="'+(est?'#fff':'#6d5efc')+'" stroke="#6d5efc" stroke-width="2"'+
       (est?' stroke-opacity=".5"':'')+' style="animation:alineDot .3s ease-out both"/>';
   });
-  /* 값 표시 — 최고 달과 고른 달만 */
+  /* 값 표시 — 기록이 있는 달마다 (2026-11-30) */
   const peakI = have.reduce((b,i)=> (b < 0 || vals[i] > vals[b]) ? i : b, -1);
-  [peakI, selIdx].forEach((i, k)=>{
-    if (i < 0 || i > 11 || vals[i] == null) return;
-    if (k === 1 && i === peakI) return;
-    const lx = Math.min(Math.max(xAt(i), pad.l + 18), W - pad.r - 18);
-    svg += '<text x="'+lx.toFixed(1)+'" y="'+(yAt(vals[i])-7).toFixed(1)+'" text-anchor="middle" font-size="'+(smallW?9:10.5)+'" font-weight="700" fill="'+(i===selIdx?'#4c3fd6':'#111827')+'" pointer-events="none">+'+shortKrw(vals[i])+'</text>';
-  });
+  {
+    const lfs = smallW ? 8.5 : 10;
+    const placed = [];
+    have.forEach(i=>{
+      const v = vals[i];
+      if (v == null) return;
+      const txt = '+' + shortKrw(v), w = txt.length * lfs * 0.56, h = lfs + 2;
+      const x0 = Math.max(2, Math.min(W - w - 2, xAt(i) - w / 2));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
+      let yy = yAt(v) - 8;
+      for (let k = 0; k < 3 && clash(yy); k++) yy -= h + 1;
+      if (clash(yy) || yy < lfs + 1) return;
+      placed.push({x0: x0, x1: x0 + w, y0: yy - lfs, y1: yy + 1});
+      const fill = i === selIdx ? '#4c3fd6' : (i === peakI ? '#111827' : '#3f4653');
+      svg += '<text x="'+(x0 + w/2).toFixed(1)+'" y="'+yy.toFixed(1)+'" text-anchor="middle" font-size="'+lfs+'" font-weight="700" fill="'+fill+'" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">'+txt+'</text>';
+    });
+  }
   for (let m=0;m<12;m++){
     const on = m === selIdx, outside = (m < i0 || m > i1) || vals[m] == null;
     /* 축 글씨는 검정으로 (2026-11-23 요청) — 기록 없는 달은 살짝 가는 굵기로만 구분 */
@@ -4888,8 +4933,8 @@ function renderAnnual(){
 
   const W = Math.max(280, el.clientWidth || 640);
   const smallW = W < 460;
-  const H = smallW ? 212 : 250;
-  const pad = {l: smallW ? 36 : 52, r: smallW ? 12 : 18, t: 18, b: 26};
+  const H = smallW ? 226 : 262;
+  const pad = {l: smallW ? 36 : 52, r: smallW ? 12 : 18, t: 28, b: 26};
   const innerW = Math.max(60, W - pad.l - pad.r), innerH = H - pad.t - pad.b;
   const xAt = i => pad.l + innerW * (i/11);
   const xbw = innerW / 11;
@@ -4961,16 +5006,32 @@ function renderAnnual(){
         svg += '<circle cx="'+xAt(i).toFixed(1)+'" cy="'+yAt(v).toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+(sel ? s.color : '#fff')+'" stroke="'+s.color+'" stroke-width="'+(s.isTotal?2.2:1.5)+'" style="animation:alineDot .3s ease-out both"/>';
       }
     });
-    /* 전체 금액 라벨 (최고 달·고른 달만 — 숫자는 아래 요약과 겹치지 않게) */
-    const t = series[0];
-    if (isOn(t)){
-      for (let i=0;i<12;i++){
-        const v = t.vals[i]; if (!v) continue;
-        if (!(i === selIdx || i === peakIdx)) continue;
-        const lx = Math.min(Math.max(xAt(i), pad.l + 16), W - pad.r - 16);
-        svg += '<text x="'+lx.toFixed(1)+'" y="'+(yAt(v)-7).toFixed(1)+'" text-anchor="middle" font-size="'+(smallW?9:10.5)+'" font-weight="700" fill="'+(i===selIdx?'#1d4ed8':'#111827')+'" pointer-events="none">'+shortKrw(v)+'</text>';
+    /* 점마다 금액 라벨 — 전체 선부터 놓고, 분류 선은 겹치면 건너뜁니다 (2026-11-30) */
+    const lfs = smallW ? 8.5 : 10;
+    const placed = [];
+    const putLabel = (cx, yBase, txt, fill)=>{
+      const w = String(txt).length * lfs * 0.56, h = lfs + 2;
+      const x0 = Math.max(2, Math.min(W - w - 2, cx - w / 2));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
+      let yy = yBase;
+      for (let k = 0; k < 3 && clash(yy); k++) yy -= h + 1;
+      if (clash(yy)) return '';
+      if (yy < lfs + 1) return '';
+      placed.push({x0: x0, x1: x0 + w, y0: yy - lfs, y1: yy + 1});
+      return '<text x="'+(x0 + w/2).toFixed(1)+'" y="'+yy.toFixed(1)+'" text-anchor="middle" font-size="'+lfs+'" font-weight="700" fill="'+fill+'" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">'+shortKrw(txt)+'</text>';
+    };
+    const labOrder = order.slice().sort((a,b)=> (a.isTotal?0:1) - (b.isTotal?0:1));   /* 전체를 먼저 놓아 자리를 차지하게 */
+    /* 선이 많을 때는 전체 금액만 숫자로 달고, 비교하려고 3개 이하로 줄이면 그 선들도 숫자를 답니다 */
+    const manyLines = order.length > 3;
+    labOrder.forEach(s=>{
+      if (!s.isTotal && manyLines) return;
+      for (let i = i0; i <= i1; i++){
+        const v = s.vals[i];
+        if (v == null || !(v > 0)) continue;
+        const sel = i === selIdx;
+        svg += putLabel(xAt(i), yAt(v) - (s.isTotal ? 8 : 7), v, s.isTotal ? (sel ? '#1d4ed8' : '#111827') : s.color);
       }
-    }
+    });
     }
     /* 달 이름 (내역 구간 밖은 더 흐리게) */
     for (let m=0;m<12;m++){
@@ -5065,12 +5126,17 @@ function renderTrend(rows, sum){
     ? '최고 ' + mdtxt(dateAt(bp, peakIdx)) + ' · ' + fmt(vals[peakIdx]) + '원' : '';
 
   /* 날짜 숫자 아래 요일 줄까지 들어가도록 아래 여백을 늘림 (2026-11-23) */
-  const W = Math.max(280, el.clientWidth || 640), H = 252;
-  const smallW = W < 430;
-  const pad = {l: smallW ? 34 : 46, r: smallW ? 10 : 14, t: 22, b: 42};
-  const innerW = W - pad.l - pad.r, innerH = H - pad.t - pad.b;
+  const baseW = Math.max(280, el.clientWidth || 640);
+  const smallW = baseW < 430;
+  const H = 252;
+  /* 점마다 금액 라벨이 들어가도록 칸을 넓히고, 화면보다 넓으면 가로로 스크롤 (2026-11-30) */
+  const pad = {l: smallW ? 34 : 46, r: smallW ? 10 : 14, t: 26, b: 42};
+  const W = Math.max(baseW, Math.round(pad.l + pad.r + (smallW ? 26 : 34) * n));
+  const hscroll = W > baseW;                     /* 그림만 가로로 밀고 Y축은 왼쪽에 고정 */
+  const pl = hscroll ? 0 : pad.l;
+  const innerW = W - pl - pad.r, innerH = H - pad.t - pad.b;
   const slot = innerW / n;                                 /* 사용기간 하루에 한 칸씩 고정 */
-  const xAt = off => pad.l + (off + 0.5) * slot;
+  const xAt = off => pl + (off + 0.5) * slot;
   const maxV = Math.max(1, ...vals);
   const niceStep = (function(v){
     const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
@@ -5080,14 +5146,16 @@ function renderTrend(rows, sum){
   const niceMax = niceStep * 4;              /* 눈금 4칸이 딱 떨어지는 값으로 */
   const y = v => pad.t + innerH - (Math.max(0, v) / niceMax) * innerH;
 
-  let svg = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'" role="img" '+
+  let svg = '<svg viewBox="0 0 '+W+' '+H+'" width="'+(hscroll ? W : '100%')+'" height="'+H+'" role="img" '+
     'aria-label="'+esc(monthLabel(dm))+' 카드 사용기간 '+esc(periodTxt)+' 일자별 지출 추이" style="display:block;touch-action:pan-y">';
 
-  /* y 눈금 */
+  /* y 눈금 — 가로 스크롤일 때는 왼쪽에 따로 붙입니다 */
+  let axisSvg = '';
   for (let i=0;i<=4;i++){
     const v = niceStep*i, yy = y(v);
-    svg += '<line x1="'+pad.l+'" y1="'+yy.toFixed(1)+'" x2="'+(W-pad.r).toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="'+(i?'#eef0f4':'#e2e6ee')+'"/>';
-    svg += '<text x="'+(pad.l-6)+'" y="'+(yy+3.4).toFixed(1)+'" text-anchor="end" font-size="'+(smallW?9.5:10.5)+'" fill="#111827">'+shortKrw(v)+'</text>';
+    svg += '<line x1="'+pl+'" y1="'+yy.toFixed(1)+'" x2="'+(W-pad.r).toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="'+(i?'#eef0f4':'#e2e6ee')+'"/>';
+    const tick = '<text x="'+(pad.l-6)+'" y="'+(yy+3.4).toFixed(1)+'" text-anchor="end" font-size="'+(smallW?9.5:10.5)+'" fill="#111827">'+shortKrw(v)+'</text>';
+    if (hscroll) axisSvg += tick; else svg += tick;
   }
 
   /* 고른 날짜 띠 */
@@ -5115,6 +5183,26 @@ function renderTrend(rows, sum){
       ' fill="'+((isPeak || on) ? (isPeak ? '#e5484d' : '#1d4ed8') : '#fff')+'" stroke="'+(isPeak ? '#e5484d' : '#2f6fed')+'" stroke-width="1.6"/>';
   }
 
+  /* 점마다 그날 금액 라벨 — 지출이 있는 날 전부 (2026-11-30 요청) */
+  {
+    const lfs = smallW ? 8.5 : 9.5;
+    const placed = [];
+    for (let i = 0; i < n; i++){
+      const v = vals[i];
+      if (v <= 0) continue;
+      const txt = shortKrw(v), w = txt.length * lfs * 0.56, h = lfs + 2;
+      const cx = xAt(i);
+      const x0 = Math.max(1, Math.min(W - w - 1, cx - w / 2));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
+      let yy = y(v) - 7;
+      for (let k = 0; k < 4 && clash(yy); k++) yy -= h + 1;
+      if (clash(yy) || yy < lfs + 1) continue;
+      placed.push({x0: x0, x1: x0 + w, y0: yy - lfs, y1: yy + 1});
+      const fill = i === peakIdx ? '#e5484d' : (i === selOff ? '#1d4ed8' : '#111827');
+      svg += '<text x="'+(x0 + w/2).toFixed(1)+'" y="'+yy.toFixed(1)+'" text-anchor="middle" font-size="'+lfs+'" font-weight="700" fill="'+fill+'" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">'+txt+'</text>';
+    }
+  }
+
   /* 가로축 눈금: 날짜 숫자 + 그 아래 요일 — 평일 검정, 토요일 파랑, 일요일 빨강 (2026-11-23 요청) */
   const dayTxt = smallW ? (slot < 11.5 ? 8 : 9) : 9.5;
   const dowTxt = smallW ? (slot < 11.5 ? 7 : 7.5) : 8.5;
@@ -5132,12 +5220,7 @@ function renderTrend(rows, sum){
       '" font-weight="'+(wk?650:500)+'" fill="'+color+'" data-axis="dow" data-day="'+d.getDate()+'"'+wdAttr+'>'+DOW[wd]+'</text>';
   }
 
-  /* 최고 지출 날 표시 */
-  if (peakIdx >= 0){
-    const px = xAt(peakIdx), py = y(vals[peakIdx]);
-    const anchor = px > W - pad.r - 46 ? 'end' : (px < pad.l + 46 ? 'start' : 'middle');
-    svg += '<text x="'+px.toFixed(1)+'" y="'+Math.max(10, py-8).toFixed(1)+'" text-anchor="'+anchor+'" font-size="'+(smallW?9:10)+'" font-weight="700" fill="#e5484d">최고 '+shortKrw(vals[peakIdx])+'</text>';
-  }
+  /* 최고 지출 날 — 점마다 금액 라벨을 달았으므로 설명 글씨는 생략 (2026-11-30) */
 
   /* 이 기간에 지출이 없을 때 */
   if (!monthTotal){
@@ -5147,9 +5230,14 @@ function renderTrend(rows, sum){
   /* hover 안내선 */
   svg += '<line id="trendGuide" x1="0" y1="'+pad.t+'" x2="0" y2="'+(pad.t+innerH).toFixed(1)+'" stroke="#1d4ed8" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>';
   svg += '<circle id="trendDot" r="4.5" fill="#2f6fed" stroke="#fff" stroke-width="2" opacity="0"/>';
-  svg += '<rect id="trendHit" x="'+pad.l+'" y="'+pad.t+'" width="'+innerW.toFixed(1)+'" height="'+innerH.toFixed(1)+'" fill="transparent"/>';
+  svg += '<rect id="trendHit" x="'+pl+'" y="'+pad.t+'" width="'+innerW.toFixed(1)+'" height="'+innerH.toFixed(1)+'" fill="transparent"/>';
   svg += '</svg>';
-  el.innerHTML = svg;
+  if (hscroll){
+    el.innerHTML = '<div class="run-hscroll"><div class="run-axiscol"><svg width="'+pad.l+'" height="'+H+'" aria-hidden="true">'+axisSvg+'</svg></div>' +
+      '<div class="run-hinner">'+svg+'</div></div>';
+  } else {
+    el.innerHTML = svg;
+  }
 
   /* interaction */
   const svgEl = el.querySelector('svg');
@@ -5158,7 +5246,7 @@ function renderTrend(rows, sum){
   function offAt(clientX){
     const r = svgEl.getBoundingClientRect();
     const px = (clientX - r.left) * (W / Math.max(1, r.width));
-    return Math.min(n-1, Math.max(0, Math.floor((px - pad.l) / slot)));
+    return Math.min(n-1, Math.max(0, Math.floor((px - pl) / slot)));
   }
   function show(ev){
     const off = offAt(ev.clientX);
@@ -9288,6 +9376,7 @@ async function runSync(quiet){
     /* 주식 자료(data/stocks.json)도 같은 때 받아옵니다 (2026-11-27) */
     if (g && SYNC.token){ try { await stkRemotePull(); } catch(e){} }
     if (g && SYNC.token){ try { await runRemotePull(); } catch(e){} }   /* 🏃 러닝 자료 (2026-11-29) */
+    if (g && SYNC.token){ try { await ibRemotePull(); } catch(e){} }    /* 🏋️ 인바디 자료 (2026-11-30) */
     /* 3) 병합이 끝난 이 기기 상태를 올립니다 — 아직 못 올린 편집과 새로 받은 내용이 함께 저장되게 */
     let uploadErr = '';
     if (g && SYNC.token){
@@ -15212,7 +15301,21 @@ function renderStkChart(owner){
   const isSym = scopeNow.indexOf('sym:') === 0;
   const color = chg > 0 ? '#d92d20' : (chg < 0 ? '#1d4ed8' : '#6b7280');
   const svg = stkSvg(pts, color);
-  plotEl.innerHTML = svg.svg + (svg.dot
+  /* 점별 수치 — 화면 폭에 맞춰 겹치지 않게 건너뜀(마지막 점은 항상) (2026-11-30) */
+  const boxW = (plotEl.clientWidth || 600) - 20;
+  const maxLabels = Math.max(2, Math.floor(boxW / 46));
+  const labStride = pts.length <= maxLabels ? 1 : Math.ceil(pts.length / maxLabels);
+  let plabels = '';
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  const denom = (t1 - t0) || 1, vdenom = (svg.hi - svg.lo) || 1;
+  pts.forEach((p, i) => {
+    const isLast = i === pts.length - 1;
+    if (!isLast && i % labStride !== 0) return;
+    const lx = ((p[0] - t0) / denom) * 100;
+    const ly = 94 - ((p[1] - svg.lo) / vdenom) * 86;
+    plabels += '<span class="stk-plbl' + (isLast ? ' last' : '') + '" style="left:' + lx.toFixed(2) + '%;top:' + ly.toFixed(2) + '%">' + stkCompact(p[1]) + '</span>';
+  });
+  plotEl.innerHTML = svg.svg + plabels + (svg.dot
     ? '<span class="stk-dot" style="left:' + Math.max(1.5, Math.min(98.5, svg.dot.x)) + '%;top:' + svg.dot.y + '%;background:' + svg.dot.color + '"></span>' : '') +
     '<span class="yl hi">' + stkCompact(svg.hi) + '</span><span class="yl lo">' + stkCompact(svg.lo) + '</span>';
   if (valEl) valEl.innerHTML = stkMoney(last, isSym ? stkQuoteOf(scopeNow.slice(4)).currency : null) +
@@ -15913,6 +16016,20 @@ function runNiceStep(v){
   for (const s of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]){ if (v <= pow * s) return pow * s; }
   return pow * 10;
 }
+/* 점 위에 붙는 값 라벨의 대략 폭 — 라벨끼리 겹치는지 판단할 때만 씁니다 */
+function runLabelW(txt, fs){ return String(txt).length * fs * 0.58; }
+/* 부드러운 곡선(Catmull-Rom → 베지어) — 인바디 차트처럼 점 사이를 둥글게 잇습니다 */
+function runSmoothPath(seg){
+  if (seg.length < 3) return seg.map((p, i)=> (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  let d = 'M' + seg[0][0].toFixed(1) + ',' + seg[0][1].toFixed(1);
+  for (let i = 0; i < seg.length - 1; i++){
+    const p0 = seg[i - 1] || seg[i], p1 = seg[i], p2 = seg[i + 1], p3 = seg[i + 2] || p2;
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ' C' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1);
+  }
+  return d;
+}
 function runChart(host, cfg){
   const el = typeof host === 'string' ? $(host) : host;
   if (!el) return;
@@ -15922,22 +16039,35 @@ function runChart(host, cfg){
     el.innerHTML = '<div class="run-empty">' + (cfg.empty || '표시할 기록이 없습니다') + '</div>';
     return;
   }
-  const W = Math.max(260, el.clientWidth || 640);
-  const H = cfg.h || (W < 440 ? 186 : 232);
-  const small = W < 440;
-  const pad = {l: small ? 36 : 46, r: 12, t: 14, b: 26};
-  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const baseW = Math.max(260, el.clientWidth || 640);
+  const small = baseW < 440;
+  const labelsOn = cfg.labels === true;    /* 점마다 값 라벨 (2026-11-30 요청) */
+  const labelFs = small ? 9 : 10;
+  /* 라벨이 겹치지 않을 만큼 칸을 넓히고, 화면보다 넓으면 가로로 스크롤합니다 */
+  const minSlot = labelsOn ? (cfg.minSlot || (small ? 26 : 34)) : 0;
+  const pad = {l: small ? 36 : 46, r: 12, t: labelsOn ? (small ? 22 : 24) : 14, b: 26};
+  const W = Math.max(baseW, Math.round(pad.l + pad.r + minSlot * items.length));
+  const H = cfg.h || (small ? 186 : 232);
+  const hscroll = W > baseW;                 /* 그림만 가로로 밀고 Y축은 왼쪽에 고정 */
+  const pl = hscroll ? 0 : pad.l;
+  const iw = W - pl - pad.r, ih = H - pad.t - pad.b;
   const color = cfg.color || '#2f6fed';
   const invert = !!cfg.invert;
   const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
   let lo, hi, step;
   if (invert || cfg.zero === false){
     /* 값이 0에서 멀리 떨어진 지표(페이스·심박·케이던스)는 데이터 근처에서 눈금을 잡습니다 */
-    step = runNiceStep(Math.max((hi0 - lo0) / 4, 1e-9) * 1.15);
+    const nice = v => {
+      const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
+      const cand = cfg.intAxis ? [1, 2, 3, 4, 5, 6, 8, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+      for (const s of cand){ if (v <= pow * s) return pow * s; }
+      return pow * 10;
+    };
+    step = nice(Math.max((hi0 - lo0) / 4, 1e-9) * 1.15);
     lo = Math.floor(lo0 / step) * step;
     hi = lo + step * 4;
     let guard = 0;
-    while (hi < hi0 && guard++ < 10){ step = runNiceStep(step * 1.6); lo = Math.floor(lo0 / step) * step; hi = lo + step * 4; }
+    while (hi < hi0 && guard++ < 10){ step = nice(step * 1.6); lo = Math.floor(lo0 / step) * step; hi = lo + step * 4; }
   } else {
     lo = 0; step = runNiceStep(hi0 * 1.12 / 4); hi = step * 4; if (hi <= 0) hi = 1;
   }
@@ -15945,17 +16075,19 @@ function runChart(host, cfg){
     ? pad.t + ((v - lo) / (hi - lo)) * ih
     : pad.t + ih - ((v - lo) / (hi - lo)) * ih;
   const slot = iw / items.length;
-  const x = i => pad.l + (i + 0.5) * slot;
-  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="' +
+  const x = i => pl + (i + 0.5) * slot;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + (hscroll ? W : '100%') + '" height="' + H + '" role="img" aria-label="' +
     esc(cfg.aria || '러닝 차트') + '" style="display:block;touch-action:pan-y">';
   /* 눈금 4칸 — 페이스는 빠른 값이 위로 오도록(거꾸로) 그립니다 */
+  let axisSvg = '';
   for (let i = 0; i <= 4; i++){
     const v = invert ? (lo + step * i) : (hi - step * i);
     const yy = pad.t + ih * (i / 4);
-    svg += '<line x1="' + pad.l + '" y1="' + yy.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + yy.toFixed(1) +
+    svg += '<line x1="' + pl + '" y1="' + yy.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + yy.toFixed(1) +
       '" stroke="' + (i === 4 ? '#e2e6ee' : '#eef0f4') + '"/>';
-    svg += '<text x="' + (pad.l - 5) + '" y="' + (yy + 3.2).toFixed(1) + '" text-anchor="end" font-size="' + (small ? 9 : 9.5) +
+    const tick = '<text x="' + (pad.l - 5) + '" y="' + (yy + 3.2).toFixed(1) + '" text-anchor="end" font-size="' + (small ? 9 : 9.5) +
       '" font-weight="600" fill="#4b5563">' + esc(cfg.fmtAxis ? cfg.fmtAxis(v) : cfg.fmt(v)) + '</text>';
+    if (hscroll) axisSvg += tick; else svg += tick;
   }
   if (cfg.kind === 'bar'){
     const bw = Math.max(3, slot * 0.58);
@@ -15974,7 +16106,8 @@ function runChart(host, cfg){
     if (cur.length) segs.push(cur);
     segs.forEach(seg=>{
       if (seg.length > 1){
-        const line = seg.map((p, i)=> (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+        const line = cfg.smooth ? runSmoothPath(seg)
+          : seg.map((p, i)=> (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
         svg += '<path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
       }
       seg.forEach(p=>{
@@ -15988,18 +16121,50 @@ function runChart(host, cfg){
       svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.8" fill="' + color + '"/>';
     }
   }
-  /* 가로축 글자 — 겹치지 않게 간격을 띄웁니다 */
+  /* 점마다 값 라벨 — 위/아래로 밀어 보며 겹치면 건너뜁니다 (2026-11-30 요청) */
   const n = items.length;
+  if (labelsOn){
+    const placed = [];
+    const put = (cx, yBase, txt, fill)=>{
+      if (txt == null || txt === '') return;
+      const w = runLabelW(txt, labelFs), h = labelFs + 2;
+      const x0 = Math.max(2, Math.min(W - w - 2, cx - w / 2));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || yy < r.y0 || yy > r.y1));
+      let yy = yBase;
+      for (let k = 0; k < 3 && clash(yy); k++) yy -= h + 1;
+      if (clash(yy)) yy = yBase + h + 2;
+      if (clash(yy)) yy = yBase + (h + 2) * 2;
+      if (clash(yy)) return;
+      if (yy < labelFs + 1) return;
+      if (yy > H - 4) return;
+      placed.push({x0: x0, x1: x0 + w, y0: yy - labelFs, y1: yy + 1});
+      svg += '<text x="' + (x0 + w / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" text-anchor="middle" font-size="' + labelFs +
+        '" font-weight="700" fill="' + (fill || '#111827') + '" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">' + esc(txt) + '</text>';
+    };
+    items.forEach((it, i)=>{
+      if (it.value == null || !isFinite(it.value)) return;
+      const txt = cfg.labelFmt ? cfg.labelFmt(it.value) : cfg.fmt(it.value);
+      const fill = (i === n - 1) ? color : '#111827';
+      put(x(i), y(it.value) - (cfg.kind === 'bar' ? 6 : 7), txt, fill);
+    });
+  }
+  /* 가로축 글자 — 칸이 넓으면 전부, 좁으면 겹치지 않게 간격을 띄웁니다 */
   const maxLab = small ? 4 : 6;
-  const xStep = Math.max(1, Math.ceil(n / maxLab));
+  const labelNeed = items.reduce((m, it)=> Math.max(m, String(it.label || '').length), 1) * (small ? 9 : 9.5) * 0.58 + 6;
+  const xStep = slot >= labelNeed ? 1 : Math.max(1, Math.ceil(n / maxLab));
   items.forEach((it, i)=>{
     if (i % xStep !== 0 && i !== n - 1) return;
-    if (i !== n - 1 && (n - 1 - i) < xStep * 0.6) return;
+    if (xStep > 1 && i !== n - 1 && (n - 1 - i) < xStep * 0.6) return;
     svg += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="' + (small ? 9 : 9.5) +
       '" font-weight="600" fill="#4b5563">' + esc(it.label) + '</text>';
   });
   svg += '</svg>';
-  el.innerHTML = svg;
+  if (hscroll){
+    el.innerHTML = '<div class="run-hscroll"><div class="run-axiscol"><svg width="' + pad.l + '" height="' + H + '" aria-hidden="true">' + axisSvg + '</svg></div>' +
+      '<div class="run-hinner">' + svg + '</div></div>';
+  } else {
+    el.innerHTML = svg;
+  }
 }
 
 const RUN_FMT = {
@@ -16036,6 +16201,8 @@ function runMainRender(){
     kind: (isPace || metric[0] === 'hr') ? 'line' : 'bar',
     color: metric[2],
     invert: isPace,
+    labels: true,
+    intAxis: metric[0] === 'hr',
     zero: !(isPace || metric[0] === 'hr'),
     fmt: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? runFmtKm(v, v >= 100 ? 0 : 1) : runFmtDurShort(v),
     fmtAxis: v => isPace ? runFmtPace(v) : metric[0] === 'hr' ? Math.round(v) + '' : metric[0] === 'km' ? String(Math.round(v)) : String(Math.round(v / 3600)) + 'h',
@@ -16087,7 +16254,10 @@ function runDetailRender(){
     items: items,
     kind: 'line',
     color: dfn[3],
+    labels: true,
     zero: sum,
+    intAxis: !(dfn[0] === 'stride' || dfn[0] === 'te'),
+    labelFmt: v => dfn[0] === 'stride' ? v.toFixed(2) : dfn[0] === 'te' ? v.toFixed(1) : String(Math.round(v)),
     fmt: v => {
       if (dfn[0] === 'stride') return v.toFixed(2) + ' m';
       if (dfn[0] === 'te') return v.toFixed(1);
@@ -16115,6 +16285,7 @@ function runDetailRender(){
 
 /* ---------- 전체 ---------- */
 function runRender(){
+  ibRender();   /* 🏋️ 인바디 패널은 러닝 기록이 없어도 그립니다 (2026-11-30) */
   const box = $('#runPb');
   if (!box) return;
   if (!RUN.runs || !RUN.runs.length){
@@ -16183,7 +16354,177 @@ function runBind(){
   window.addEventListener('resize', ()=>{
     if (VIEW !== 'run') return;
     clearTimeout(rt);
-    rt = setTimeout(()=>{ runMainRender(); runDetailRender(); }, 160);
+    rt = setTimeout(()=>{ runMainRender(); runDetailRender(); ibRender(); }, 160);
+  });
+}
+
+/* ============================================================
+   🏋️ 인바디 (러닝 탭 맨 아래 패널)
+   자료: 비공개 저장소 data/inbody.json — 읽기 전용, 🔄 동기화가 받아온 값을 그립니다.
+   · 공개 저장소에는 인바디 수치를 넣지 않습니다 (2026-11-30)
+   ============================================================ */
+const IB_KEY = 'cardLedger.inbody.v1';
+const IB_UI_KEY = 'cardLedger.inbody.ui.v1';
+let IB = {measures: [], metrics: []};
+let IB_UI = {metric: 'weight', more: false, other: ''};
+/* 버튼 순서 — 사용자가 정한 순서 그대로: 체중·기초대사량·골격근량·체지방량·BMI·체지방률·기타 */
+const IB_PRIMARY = [
+  ['weight', '체중'], ['bmr', '기초대사량'], ['smm', '골격근량'],
+  ['fat', '체지방량'], ['bmi', 'BMI'], ['fatpct', '체지방률']
+];
+const IB_PRIMARY_KEYS = IB_PRIMARY.map(p=> p[0]);
+
+function ibLoad(){
+  try {
+    const j = JSON.parse(localStorage.getItem(IB_KEY) || 'null');
+    if (j && Array.isArray(j.metrics)) IB = j;
+  } catch(e){}
+  try {
+    const u = JSON.parse(localStorage.getItem(IB_UI_KEY) || 'null');
+    if (u && typeof u === 'object') IB_UI = Object.assign(IB_UI, u);
+  } catch(e){}
+}
+function ibSave(){ try { localStorage.setItem(IB_KEY, JSON.stringify(IB)); } catch(e){} }
+function ibSaveUi(){ try { localStorage.setItem(IB_UI_KEY, JSON.stringify(IB_UI)); } catch(e){} }
+function ibPath(g){ return (g.dir ? g.dir + '/' : '') + 'inbody.json'; }
+/* 🔄 동기화 때 비공개 저장소에서 인바디 자료를 받아옵니다 */
+async function ibRemotePull(){
+  const g = ghParse(); if (!g) return false;
+  try {
+    const f = await ghGetFileObj(ibPath(g));
+    if (!f || !f.json || !Array.isArray(f.json.metrics)) return false;
+    const rT = Date.parse(f.json.updatedAt || '') || 0;
+    const lT = Date.parse(IB.updatedAt || '') || 0;
+    if (rT >= lT){ IB = f.json; ibSave(); if (VIEW === 'run') ibRender(); return true; }
+  } catch(e){}
+  return false;
+}
+function ibMetrics(){ return (IB.metrics || []).filter(m=> m && m.key); }
+function ibMetricOf(key){ return ibMetrics().filter(m=> m.key === key)[0] || null; }
+function ibMeas(){ return (IB.measures || []).filter(m=> m && m.date); }
+function ibFmt(m, v){
+  if (v == null || !isFinite(v)) return '—';
+  const dec = m && m.dec != null ? m.dec : 1;
+  return Number(v).toLocaleString('ko-KR', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+}
+function ibDayLabel(d){ const s = String(d || ''); return s.length >= 10 ? s.slice(5, 7) + '.' + s.slice(8, 10) : s; }
+function ibFullDay(d, t){
+  const s = String(d || ''), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? (+m[1]) + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' + (t ? ' ' + t : '') : s;
+}
+
+function ibChipsHtml(){
+  const on = IB_UI.metric;
+  let html = IB_PRIMARY.map(([k, nm])=>{
+    const m = ibMetricOf(k), has = !!(m && m.values && m.values.some(v=> v != null));
+    return '<button type="button" class="run-chip' + (on === k ? ' on' : '') + (has ? '' : ' dim') + '" data-ib-metric="' + k + '">' + nm + '</button>';
+  }).join('');
+  html += '<button type="button" class="run-chip' + (IB_UI.more || IB_PRIMARY_KEYS.indexOf(on) < 0 ? ' on' : '') + '" data-ib-more="1">기타 ▾</button>';
+  return html;
+}
+function ibMoreHtml(){
+  const others = ibMetrics().filter(m=> IB_PRIMARY_KEYS.indexOf(m.key) < 0);
+  if (!others.length) return '<span class="ib-none">기타 항목 자료가 아직 없습니다</span>';
+  return others.map(m=>{
+    const has = m.values && m.values.some(v=> v != null);
+    return '<button type="button" class="run-chip sub' + (IB_UI.metric === m.key ? ' on' : '') + (has ? '' : ' dim') + '" data-ib-metric="' + esc(m.key) + '">' + esc(m.name) + '</button>';
+  }).join('');
+}
+
+function ibRender(){
+  const card = $('#runInbodyCard');
+  if (!card) return;
+  const chips = $('#runInbodyMetrics'), more = $('#runInbodyMore'), plot = $('#runInbodyPlot');
+  const val = $('#runInbodyVal'), hint = $('#runInbodyHint'), note = $('#runInbodyNote');
+  if (chips) chips.innerHTML = ibChipsHtml();
+  if (more){
+    const showMore = IB_UI.more || IB_PRIMARY_KEYS.indexOf(IB_UI.metric) < 0;
+    more.hidden = !showMore;
+    if (showMore) more.innerHTML = ibMoreHtml();
+  }
+  if (!ibMetrics().length){
+    if (hint) hint.textContent = '체성분 변화';
+    if (val) val.innerHTML = '';
+    if (plot) plot.innerHTML = '<div class="run-empty">인바디 자료가 아직 없습니다 — 위 🔄(동기화)를 누르면 비공개 저장소에서 받아옵니다.</div>';
+    if (note) note.textContent = '';
+    return;
+  }
+  /* 고른 항목이 없거나 기타로 넘어간 상태면 첫 기타 항목 */
+  let m = ibMetricOf(IB_UI.metric);
+  if (!m){
+    const others = ibMetrics().filter(x=> IB_PRIMARY_KEYS.indexOf(x.key) < 0);
+    m = others[0] || ibMetricOf('weight') || ibMetrics()[0];
+    IB_UI.metric = m.key;
+  }
+  const meas = ibMeas();
+  const items = meas.map((x, i)=> ({
+    label: ibDayLabel(x.date),
+    full: ibFullDay(x.date, x.time),
+    value: (m.values || [])[i] == null ? null : +m.values[i]
+  }));
+  const has = items.some(it=> it.value != null);
+  if (hint) hint.textContent = (m.name || '') + ' · ' + (m.unit || '') + ' · ' + meas.length + '회 측정';
+  if (val){
+    const got = items.filter(it=> it.value != null);
+    const last = got[got.length - 1];
+    if (!last){ val.innerHTML = ''; }
+    else {
+      const first = got[0];
+      const diff = last.value - first.value;
+      const dd = m.dec === 0 ? Math.round(diff) : +diff.toFixed(m.dec == null ? 1 : m.dec);
+      const arrow = dd > 0 ? '▲' : dd < 0 ? '▼' : '–';
+      val.innerHTML = '<span class="b">' + ibFmt(m, last.value) + '<small>' + esc(m.unit || '') + '</small></span>' +
+        '<span class="c">' + esc(last.full) + '</span>' +
+        '<span class="c">' + arrow + ' 첫 측정 대비 ' +
+        (dd > 0 ? '+' : '') + ibFmt(m, dd) + (m.unit ? ' ' + esc(m.unit) : '') + '</span>';
+    }
+  }
+  if (!has){
+    if (plot) plot.innerHTML = '<div class="run-empty">' + esc(m.name) + ' 수치를 아직 넣지 못했습니다 — 선명한 캡처를 받으면 바로 채웁니다.</div>';
+  } else {
+    runChart(plot, {
+      items: items,
+      kind: 'line',
+      smooth: true,
+      labels: true,
+      color: m.color || '#2f6fed',
+      invert: false,
+      zero: false,
+      intAxis: m.dec === 0,
+      fmt: v => ibFmt(m, v) + ' ' + (m.unit || ''),
+      labelFmt: v => ibFmt(m, v),
+      fmtAxis: v => (m.dec === 0 ? String(Math.round(v)) : String(+v.toFixed(m.dec == null ? 1 : m.dec))),
+      aria: '인바디 ' + m.name + ' 변화 차트',
+      empty: '인바디 ' + m.name + ' 기록이 없습니다'
+    });
+  }
+  if (note){
+    const src = IB.source ? IB.source + ' · ' : '';
+    const h = IB.heightCm ? (' · 신장 ' + IB.heightCm + 'cm') : '';
+    note.textContent = src + '점에 적힌 숫자는 그날 측정값입니다' + (m.derived ? ' · ' + m.name + '은 ' + m.derived + ' 계산값' : '') +
+      (m.key === 'bmi' ? h + ' 기준 BMI' : m.key === 'smi' ? h + ' 기준 SMI' : '');
+  }
+}
+function ibBind(){
+  const card = $('#runInbodyCard');
+  if (!card) return;
+  card.addEventListener('click', ev=>{
+    const moreBtn = ev.target.closest('button[data-ib-more]');
+    if (moreBtn){
+      IB_UI.more = !IB_UI.more;
+      if (IB_UI.more && IB_PRIMARY_KEYS.indexOf(IB_UI.metric) >= 0){
+        const others = ibMetrics().filter(x=> IB_PRIMARY_KEYS.indexOf(x.key) < 0 && x.values && x.values.some(v=> v != null));
+        if (others[0]) IB_UI.metric = others[0].key;
+      }
+      if (!IB_UI.more && IB_PRIMARY_KEYS.indexOf(IB_UI.metric) < 0) IB_UI.metric = 'weight';
+      ibSaveUi(); ibRender();
+      return;
+    }
+    const b = ev.target.closest('button[data-ib-metric]');
+    if (!b) return;
+    IB_UI.metric = b.dataset.ibMetric;
+    IB_UI.more = IB_PRIMARY_KEYS.indexOf(IB_UI.metric) < 0;
+    ibSaveUi(); ibRender();
   });
 }
 
@@ -16203,6 +16544,7 @@ function runBind(){
   loadSyncConfig();
   stkLoad();       /* 📈 주식 자료·과거 일봉 캐시 (2026-11-27) */
   runLoad();       /* 🏃 러닝 자료(비공개 data/running.json 캐시) (2026-11-29) */
+  ibLoad();        /* 🏋️ 인바디 자료(비공개 data/inbody.json 캐시) (2026-11-30) */
   loadOutbox();
   dtlLoad();   /* 상세내역 📌 틀고정·필터 접힘 기본값 (2026-11-26) */
   lockLoad();  /* 화면 잠금 설정 (2026-11-26) */
@@ -16222,6 +16564,7 @@ function runBind(){
   if (SYNC.urls.length && SYNC.autoOn) runSync(true);
   stkBind();                       /* 📈 주식 탭 — 소메뉴·설정 창·기간 버튼 (2026-11-27) */
   runBind();                       /* 🏃 러닝 탭 — 기간·지표·달력 (2026-11-29) */
+  ibBind();                        /* 🏋️ 인바디 패널 — 항목 버튼·기타 칩 (2026-11-30) */
   stkTimerSet();
   if (STK.accounts.length || ((STK.watchlist || {}).kr || []).length){
     setTimeout(()=>{ stkRefreshQuotes(); }, 900);
