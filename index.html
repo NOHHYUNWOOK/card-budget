@@ -2023,12 +2023,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .run-kpi .k{font-size:11.5px;font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .run-kpi .v{font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1.16;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .run-kpi .v small{font-size:11.5px;font-weight:700;color:var(--ink2);margin-left:2px;letter-spacing:0}
-.run-kpi .s{font-size:10.5px;font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-kpi .s{font-size:11.5px;font-weight:650;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
 @media (max-width:560px){
   .run-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;padding:12px 14px}
   .run-kpi{padding-left:9px}
   .run-kpi:nth-child(odd){padding-left:0;border-left:0}
   .run-kpi .v{font-size:21px}
+  .run-kpi .s{font-size:11px}
   .run-perseg{width:100%}
   .run-perseg button{flex:1;padding:7px 4px;justify-content:center}
 }
@@ -2146,8 +2147,10 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 /* 🏋️ 인바디 — 목표 체중 · 분석 요약 · AI 피드백 (2026-11-30) */
 .ib-goalbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 16px 0}
 .ib-goalbar .k{font-size:12px;font-weight:800;color:var(--ink2);white-space:nowrap}
-.ib-goalbox{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:#fafbfd;border-radius:10px;padding:3px 7px 3px 9px}
-.ib-goalbox input{width:62px;border:0;background:transparent;font-family:inherit;font-size:14px;font-weight:800;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums;outline:none;-moz-appearance:textfield}
+.ib-goalbox{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:#fafbfd;border-radius:10px;padding:0 8px 0 10px;min-height:34px;cursor:text}
+.ib-goalbox:focus-within{border-color:#7c3aed;box-shadow:0 0 0 3px #f1e9ff;background:#fff}
+/* 목표 체중 — 직접 타이핑이 안 되던 문제로 number 대신 text+inputmode (2026-11-30) */
+.ib-goalbox input{width:74px;min-height:32px;border:0;background:transparent;font-family:inherit;font-size:15px;font-weight:800;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums;outline:none;padding:0;-webkit-user-select:text;user-select:text;touch-action:manipulation;caret-color:#7c3aed;-moz-appearance:textfield}
 .ib-goalbox input::-webkit-outer-spin-button,.ib-goalbox input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .ib-goalbox .u{font-size:11.5px;font-weight:700;color:var(--ink2)}
 .ib-goalbtn{border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;border-radius:9px;padding:5px 10px;font-size:12px;font-weight:800;white-space:nowrap}
@@ -2155,10 +2158,8 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .ib-goalnow{font-size:11.5px;font-weight:650;color:var(--ink2);line-height:1.45}
 .ib-goalnow b{font-size:12.5px;font-weight:800;color:#6d28d9;font-variant-numeric:tabular-nums}
 .ib-goalnow i{font-style:normal;font-weight:650;color:var(--muted)}
-.ib-goalchips{display:flex;gap:4px;flex-wrap:wrap;padding:7px 16px 0}
-.ib-goalchips:empty{display:none}
-.ib-goalchip{border:1px dashed #cfd8e6;background:#fff;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700;color:var(--ink2);font-variant-numeric:tabular-nums}
-.ib-goalchip.on{border-style:solid;border-color:#7c3aed;color:#6d28d9;background:#f6f2ff}
+/* 추천 칩(−5%·−10%·BMI 27·BMI 25)은 2026-11-30 요청으로 뺐습니다 — 직접 입력만 */
+@media (max-width:560px){.ib-goalbox input{font-size:16px;width:70px}}
 .ib-foldbar{padding:10px 16px 0}
 .ib-foldbar:empty{display:none}
 .ib-foldbtn{width:100%;display:flex;align-items:center;gap:6px;border:1px solid #eceff5;background:#f8f9fc;border-radius:10px;padding:7px 11px;font-family:inherit;font-size:12px;font-weight:800;color:var(--ink);text-align:left}
@@ -2737,14 +2738,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   <section class="card cv-run" id="runInbodyCard" aria-label="인바디 체성분 변화">
     <div class="card-head"><h2>🏋️ 인바디</h2><span class="hint" id="runInbodyHint">체성분 변화</span></div>
     <div class="ib-goalbar" id="runInbodyGoalBar"></div>
-    <div class="ib-goalchips" id="runInbodyGoalChips"></div>
-    <div class="ib-foldbar" id="runInbodyFold"></div>
-    <div class="ib-panels" id="runInbodyPanels"></div>
     <div class="run-chiprow" id="runInbodyMetrics"></div>
     <div class="run-chiprow sub" id="runInbodyMore" hidden></div>
     <div class="run-chartval" id="runInbodyVal"></div>
     <div class="run-plot" id="runInbodyPlot"></div>
     <div class="run-note" id="runInbodyNote"></div>
+    <div class="ib-foldbar" id="runInbodyFold"></div>
+    <div class="ib-panels" id="runInbodyPanels"></div>
   </section>
 </main>
 
@@ -15989,9 +15989,15 @@ function runPrevWindow(period){
 }
 /* 증감 한도 — 직전 기간 자료가 없거나 기간이 전체면 회색 안내만 (2026-11-30) */
 function runCmpNone(txt, title){ return {txt: txt, cls: 'cmp-flat', title: title || ''}; }
-/* 요약 네 칸 아래에 넣을 증감 — 평균심박수 / 평균페이스 / 총거리 / 총시간 (2026-11-30 요청) */
+/* 비교 기준 라벨 — 오늘=직전대비 / 이번주=지난주대비 / 이번달=전월대비 / 올해=작년대비 (2026-11-30 요청) */
+const RUN_CMP_LABEL = {today: '직전대비', week: '지난주대비', month: '전월대비', year: '작년대비'};
+const RUN_CMP_REF = {today: '직전', week: '지난주', month: '지난달', year: '작년'};
+/* 요약 네 칸 아래에 넣을 증감 — 평균심박수 / 평균페이스 / 총거리 / 총시간 (2026-11-30 요청)
+   · 이 기간에 러닝이 없어도(0회) 직전 기간과 비교한 값을 그대로 넣습니다.
+   · 심박수는 낮을수록 좋으므로 음수 파랑 · 양수 빨강, 페이스·거리·시간은 기존대로 좋은 방향 파랑입니다. */
 function runCmp(period, cur){
-  if (period === 'all')
+  const lab = RUN_CMP_LABEL[period];
+  if (!lab)
     return [runCmpNone('비교 없음', '전체 기간이라 비교할 직전 기간이 없습니다'),
             runCmpNone('비교 없음', ''), runCmpNone('비교 없음', ''), runCmpNone('비교 없음', '')];
   const pw = runPrevWindow(period);
@@ -16001,30 +16007,41 @@ function runCmp(period, cur){
     return [runCmpNone('비교 기록 없음', ti), runCmpNone('비교 기록 없음', ti),
             runCmpNone('비교 기록 없음', ti), runCmpNone('비교 기록 없음', ti)];
   }
+  cur = cur || {n: 0, km: 0, sec: 0, pace: null, hr: null};
   /* 숫자 위에 마우스를 올리면 비교 대상을 볼 수 있게 */
   const title = pw.label + ' · ' + prev.n + '회 · ' + runFmtKm(prev.km, 1) + ' km · ' +
     (prev.hr ? Math.round(prev.hr) + ' bpm' : '—') + ' · ' + (prev.pace ? runFmtPace(prev.pace) + ' /km' : '—');
-  const zero = () => runCmpNone('변화 없음', title);
+  const same = ()=> runCmpNone(lab + ' 변화 없음', title);
   const out = [];
-  /* ① 평균 심박수 */
+  /* ① 평균 심박수 — 낮아지면(음수) 파랑 / 높아지면(양수) 빨강 (2026-11-30 요청) */
   if (cur.hr && prev.hr){
     const d = Math.round(cur.hr) - Math.round(prev.hr);
-    out.push(d ? {txt: (d > 0 ? '+' : '') + d + ' bpm', cls: d > 0 ? 'cmp-up' : 'cmp-dn', title: title} : zero());
-  } else out.push(runCmpNone('기록 없음', title));
+    out.push(d ? {txt: lab + ' ' + (d > 0 ? '+' : '−') + Math.abs(d) + ' bpm',
+                  cls: d > 0 ? 'cmp-dn' : 'cmp-up', title: title} : same());
+  } else if (!cur.hr && prev.hr){
+    /* 이 기간에 잰 심박수가 없음 — 비교할 "현재" 값이 없으니 직전 값만 기준으로 보여 줍니다 */
+    out.push(runCmpNone(RUN_CMP_REF[period] + ' ' + Math.round(prev.hr) + ' bpm',
+      '이 기간에는 잰 심박수가 없습니다 · ' + title + ' 의 평균'));
+  } else out.push(runCmpNone(lab + ' —', title));
   /* ② 평균 페이스 — 빨라진 만큼을 + 로 보여 줍니다 (적을수록 빠름) */
   if (cur.pace && prev.pace){
     const d = Math.round(prev.pace - cur.pace);           /* + = 단축(개선), - = 지연 */
-    out.push(d ? {txt: (d > 0 ? '+' : '-') + runFmtPace(Math.abs(d)) + ' ' + (d > 0 ? '빠름' : '느림'),
-                  cls: d > 0 ? 'cmp-up' : 'cmp-dn', title: title} : zero());
-  } else out.push(runCmpNone('기록 없음', title));
-  /* ③ 총 거리 */
-  const dk = cur.km - prev.km;
-  out.push(Math.abs(dk) < 0.05 ? zero()
-    : {txt: (dk > 0 ? '+' : '-') + Math.abs(dk).toFixed(1) + ' km', cls: dk > 0 ? 'cmp-up' : 'cmp-dn', title: title});
+    out.push(d ? {txt: lab + ' ' + (d > 0 ? '+' : '−') + runFmtPace(Math.abs(d)) + ' ' + (d > 0 ? '빠름' : '느림'),
+                  cls: d > 0 ? 'cmp-up' : 'cmp-dn', title: title} : same());
+  } else if (!cur.pace && prev.pace){
+    out.push(runCmpNone(RUN_CMP_REF[period] + ' ' + runFmtPace(prev.pace) + '/km',
+      '이 기간에는 뛴 기록이 없습니다 · ' + title + ' 의 평균 페이스'));
+  } else out.push(runCmpNone(lab + ' —', title));
+  /* ③ 총 거리 — 이 기간이 0이어도 직전 기간과 비교합니다 */
+  const dk = (+cur.km || 0) - prev.km;
+  out.push(Math.abs(dk) < 0.05 ? same()
+    : {txt: lab + ' ' + (dk > 0 ? '+' : '−') + Math.abs(dk).toFixed(1) + ' km',
+       cls: dk > 0 ? 'cmp-up' : 'cmp-dn', title: title});
   /* ④ 총 시간 */
-  const ds = Math.round(cur.sec - prev.sec);
-  out.push(Math.abs(ds) < 30 ? zero()
-    : {txt: (ds > 0 ? '+' : '-') + runDurAbs(Math.abs(ds)), cls: ds > 0 ? 'cmp-up' : 'cmp-dn', title: title});
+  const ds = Math.round((+cur.sec || 0) - prev.sec);
+  out.push(Math.abs(ds) < 30 ? same()
+    : {txt: lab + ' ' + (ds > 0 ? '+' : '−') + runDurAbs(Math.abs(ds)),
+       cls: ds > 0 ? 'cmp-up' : 'cmp-dn', title: title});
   return out;
 }
 /* 증감용 시간 — 1분이 안 되면 초, 그 이상은 '12분'·'1시간 12분' */
@@ -16143,9 +16160,9 @@ function runSummaryRender(){
     ['총 거리', '—', 'km'],
     ['총 시간', '—', '']
   ];
-  const cmp = st.n ? runCmp(period, st) : null;
+  const cmp = runCmp(period, st);        /* 이 기간에 기록이 없어도 직전 기간과 비교해 보여 줍니다 (2026-11-30) */
   el.innerHTML = tiles.map((t, i)=>{
-    const c = cmp ? cmp[i] : runCmpNone('기록 없음');
+    const c = cmp[i] || runCmpNone('');
     return '<div class="run-kpi"><span class="k">' + t[0] + '</span>' +
       '<span class="v">' + t[1] + (t[2] ? '<small>' + t[2] + '</small>' : '') + '</span>' +
       '<span class="s ' + c.cls + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>' + esc(c.txt) + '</span></div>';
@@ -16685,6 +16702,8 @@ const IB_KEY = 'cardLedger.inbody.v1';
 const IB_UI_KEY = 'cardLedger.inbody.ui.v1';
 let IB = {measures: [], metrics: []};
 let IB_UI = {metric: 'weight', more: false, other: '', goalKg: 0, goalAt: '', afold: false};
+/* 목표 체중 입력중 값 — 칩을 누르거나 다시 그려도 입력 중인 글자가 지워지지 않게 (2026-11-30) */
+let IB_GOAL_DRAFT = null;
 /* 버튼 순서 — 사용자가 정한 순서 그대로: 체중·기초대사량·골격근량·체지방량·BMI·체지방률·기타 */
 const IB_PRIMARY = [
   ['weight', '체중'], ['bmr', '기초대사량'], ['smm', '골격근량'],
@@ -16802,10 +16821,12 @@ function ibGoalBarHtml(){
   const cur = w ? w.last.v : null;
   const gap = (cur != null && W > 0) ? ibRD(cur - W, 1) : null;
   const weeks = (gap != null && gap > 0) ? Math.round(gap / 0.5) : 0;
+  /* 입력 중인 값(IB_GOAL_DRAFT)이 있으면 그대로 다시 그립니다 — 다른 항목을 눌러도 타이핑이 지워지지 않게 (2026-11-30) */
+  const shown = (IB_GOAL_DRAFT != null) ? IB_GOAL_DRAFT : (IB_UI.goalKg > 0 ? String(IB_UI.goalKg) : '');
   return '<span class="k">목표 체중</span>' +
-    '<span class="ib-goalbox"><input id="ibGoalInput" type="number" step="0.1" min="30" max="200" inputmode="decimal" value="' +
-      (IB_UI.goalKg > 0 ? String(IB_UI.goalKg) : '') + '" placeholder="' + (W > 0 ? W.toFixed(1) : '') +
-      '" aria-label="목표 체중(kg)"><span class="u">kg</span></span>' +
+    '<span class="ib-goalbox"><input id="ibGoalInput" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="6" value="' +
+      esc(shown) + '" placeholder="' + (W > 0 ? W.toFixed(1) : '') +
+      '" aria-label="목표 체중(kg) — 숫자를 직접 입력하세요"><span class="u">kg</span></span>' +
     '<button type="button" class="ib-goalbtn" data-ib-goalsave="1">저장</button>' +
     (IB_UI.goalKg > 0 ? '<button type="button" class="ib-goalbtn ghost" data-ib-goalclear="1" title="저장한 목표를 지우고 기본값(현재 −10%)으로">초기화</button>' : '') +
     '<span class="ib-goalnow">' + (ibGoalIsDefault() ? '<i>기본 −10%</i> ' : '') + '<b>' + W.toFixed(1) + 'kg</b>' +
@@ -16813,16 +16834,12 @@ function ibGoalBarHtml(){
       (gap != null ? (gap > 0 ? ' · 감량 ' + gap.toFixed(1) + 'kg' : (gap < 0 ? ' · 증량 ' + Math.abs(gap).toFixed(1) + 'kg' : ' · 현재와 같음')) : '') +
       (weeks > 0 ? ' <i>(주 0.5kg이면 약 ' + weeks + '주)</i>' : '') + '</span>';
 }
-function ibGoalChipsHtml(){
-  const h = ibH(), w = ibPick('weight'), cur = w ? w.last.v : 0;
-  if (!(cur > 0)) return '';
-  const opts = [['−5%', ibRD(cur * 0.95, 1)], ['−10%', ibRD(cur * 0.9, 1)],
-                ['BMI 27', ibRD(h * h * 27, 1)], ['BMI 25', ibRD(h * h * 25, 1)]];
-  return opts.map(o=>{
-    const on = IB_UI.goalKg > 0 && Math.abs(+IB_UI.goalKg - o[1]) < 0.05;
-    return '<button type="button" class="ib-goalchip' + (on ? ' on' : '') + '" data-ib-goalchip="' + o[1] +
-      '" title="' + o[0] + ' 목표 ' + o[1].toFixed(1) + 'kg">' + o[0] + ' · ' + o[1].toFixed(1) + '</button>';
-  }).join('');
+/* 목표 체중 직접 입력 — 숫자·소수점만 남기고 한 개의 소수점만 허용 (2026-11-30) */
+function ibGoalClean(v){
+  let s = String(v == null ? '' : v).replace(/[^0-9.,]/g, '').replace(/,/g, '.');
+  const i = s.indexOf('.');
+  if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
+  return s.replace(/^\./, '0.').slice(0, 6);
 }
 function ibHeadlineHtml(){
   const w = ibPick('weight');
@@ -16903,6 +16920,7 @@ function ibGoalSave(v){
   if (n < 30 || n > 200){ toast('목표 체중은 30~200kg 사이로 넣어 주세요'); return false; }
   IB_UI.goalKg = Math.round(n * 10) / 10;
   IB_UI.goalAt = new Date().toISOString();
+  IB_GOAL_DRAFT = null;                 /* 입력중 값은 저장된 값으로 바꿉니다 (2026-11-30) */
   ibSaveUi();
   try { markSettingsDirty('목표 체중'); } catch(e){}
   toast('목표 체중 ' + IB_UI.goalKg.toFixed(1) + 'kg 저장 — 그래프에 목표선을 그렸습니다');
@@ -16916,7 +16934,7 @@ function ibChipsHtml(){
     const m = ibMetricOf(k), has = !!(m && m.values && m.values.some(v=> v != null));
     return '<button type="button" class="run-chip' + (on === k ? ' on' : '') + (has ? '' : ' dim') + '" data-ib-metric="' + k + '">' + nm + '</button>';
   }).join('');
-  html += '<button type="button" class="run-chip' + (IB_UI.more || IB_PRIMARY_KEYS.indexOf(on) < 0 ? ' on' : '') + '" data-ib-more="1">기타 ▾</button>';
+  html += '<button type="button" class="run-chip ib-morebtn' + (IB_UI.more || IB_PRIMARY_KEYS.indexOf(on) < 0 ? ' on' : '') + '" data-ib-more="1" aria-expanded="' + (IB_UI.more ? 'true' : 'false') + '" aria-controls="runInbodyMore">기타 ' + (IB_UI.more ? '▴' : '▾') + '</button>';
   return html;
 }
 function ibMoreHtml(){
@@ -16933,11 +16951,16 @@ function ibRender(){
   if (!card) return;
   const chips = $('#runInbodyMetrics'), more = $('#runInbodyMore'), plot = $('#runInbodyPlot');
   const val = $('#runInbodyVal'), hint = $('#runInbodyHint'), note = $('#runInbodyNote');
-  const gbar = $('#runInbodyGoalBar'), gchips = $('#runInbodyGoalChips');
+  const gbar = $('#runInbodyGoalBar');
   const pan = $('#runInbodyPanels'), fold = $('#runInbodyFold');
+  /* 다시 그리기 전에 목표 체중 칸을 입력 중이었는지 — 커서·글자를 그대로 되살립니다 (2026-11-30) */
+  const gFocus = !!(document.activeElement && document.activeElement.id === 'ibGoalInput');
+  const gSel = gFocus ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  const gTyped = gFocus ? document.activeElement.value : null;
   if (chips) chips.innerHTML = ibChipsHtml();
   if (more){
-    const showMore = IB_UI.more || IB_PRIMARY_KEYS.indexOf(IB_UI.metric) < 0;
+    /* 기타 — 펼쳐 둔 상태(IB_UI.more)만 따릅니다. 다시 누르면 접힙니다 (2026-11-30) */
+    const showMore = !!IB_UI.more;
     more.hidden = !showMore;
     if (showMore) more.innerHTML = ibMoreHtml();
   }
@@ -16947,14 +16970,19 @@ function ibRender(){
     if (plot) plot.innerHTML = '<div class="run-empty">인바디 자료가 아직 없습니다 — 위 🔄(동기화)를 누르면 비공개 저장소에서 받아옵니다.</div>';
     if (note) note.textContent = '';
     if (gbar) gbar.innerHTML = '';
-    if (gchips) gchips.innerHTML = '';
     if (pan) pan.innerHTML = '';
     if (fold) fold.innerHTML = '';
     return;
   }
-  /* 목표 체중 · 분석 요약 · AI 피드백 (2026-11-30) */
+  /* 목표 체중 · 그래프 → 분석 요약 · AI 피드백 순서 (2026-11-30 요청) */
   if (gbar) gbar.innerHTML = ibGoalBarHtml();
-  if (gchips) gchips.innerHTML = ibGoalChipsHtml();
+  if (gFocus){
+    const inp = $('#ibGoalInput');
+    if (inp){
+      if (gTyped != null) inp.value = gTyped;
+      try { inp.focus({preventScroll:true}); if (gSel) inp.setSelectionRange(gSel[0], gSel[1]); } catch(e){}
+    }
+  }
   if (pan) pan.innerHTML = IB_UI.afold ? '' : (ibSummaryHtml() + ibFeedbackHtml());
   if (fold) fold.innerHTML = '<button type="button" class="ib-foldbtn" data-ib-fold="1">📊 인바디 분석 · AI 피드백<span>' +
     (IB_UI.afold ? '펼치기 ▾' : '접기 ▴') + '</span></button>';
@@ -17038,15 +17066,28 @@ function ibRender(){
 function ibBind(){
   const card = $('#runInbodyCard');
   if (!card) return;
+  /* 목표 체중 칸 — 여백·kg 글자를 눌러도 입력으로 들어갑니다. 칸 자체는 브라우저 기본 포커스에 맡깁 니다 (2026-11-30) */
+  card.addEventListener('pointerdown', ev=>{
+    const box = ev.target.closest && ev.target.closest('.ib-goalbox');
+    if (!box) return;
+    const inp = box.querySelector('input');
+    if (!inp || ev.target === inp) return;         /* 칸을 직접 누를 때는 기본 동작 그대로 */
+    if (document.activeElement === inp) return;
+    if (ev.cancelable) ev.preventDefault();
+    try { inp.focus({preventScroll:false}); inp.select(); } catch(e){}
+  }, true);
+  /* 목표 체중 — 입력 중인 글자를 기억해 두고, 숫자·소수점만 남깁니다 */
+  card.addEventListener('input', ev=>{
+    if (!ev.target || ev.target.id !== 'ibGoalInput') return;
+    const clean = ibGoalClean(ev.target.value);
+    if (clean !== ev.target.value){ ev.target.value = clean; }
+    IB_GOAL_DRAFT = clean;
+  });
   card.addEventListener('click', ev=>{
     const moreBtn = ev.target.closest('button[data-ib-more]');
     if (moreBtn){
+      /* 기타 — 누를 때마다 펼치기/접기. 고른 항목(기타 포함)은 그대로 둡니다 (2026-11-30) */
       IB_UI.more = !IB_UI.more;
-      if (IB_UI.more && IB_PRIMARY_KEYS.indexOf(IB_UI.metric) >= 0){
-        const others = ibMetrics().filter(x=> IB_PRIMARY_KEYS.indexOf(x.key) < 0 && x.values && x.values.some(v=> v != null));
-        if (others[0]) IB_UI.metric = others[0].key;
-      }
-      if (!IB_UI.more && IB_PRIMARY_KEYS.indexOf(IB_UI.metric) < 0) IB_UI.metric = 'weight';
       ibSaveUi(); ibRender();
       return;
     }
@@ -17054,16 +17095,15 @@ function ibBind(){
     if (ev.target.closest('button[data-ib-fold]')){
       IB_UI.afold = !IB_UI.afold; ibSaveUi(); ibRender(); return;
     }
-    /* 목표 체중 저장·추천 칩·초기화 (2026-11-30) */
+    /* 목표 체중 저장·초기화 (2026-11-30) */
     if (ev.target.closest('button[data-ib-goalsave]')){
       const inp = $('#ibGoalInput');
-      ibGoalSave(inp ? inp.value : '');
+      ibGoalSave(inp ? inp.value : (IB_GOAL_DRAFT != null ? IB_GOAL_DRAFT : ''));
       return;
     }
-    const chipBtn = ev.target.closest('button[data-ib-goalchip]');
-    if (chipBtn){ ibGoalSave(chipBtn.getAttribute('data-ib-goalchip')); return; }
     if (ev.target.closest('button[data-ib-goalclear]')){
       IB_UI.goalKg = 0; IB_UI.goalAt = new Date().toISOString();
+      IB_GOAL_DRAFT = null;
       ibSaveUi();
       try { markSettingsDirty('목표 체중'); } catch(e){}
       toast('목표 체중을 기본값(현재 −10%)으로 되돌렸습니다');
@@ -17073,13 +17113,14 @@ function ibBind(){
     const b = ev.target.closest('button[data-ib-metric]');
     if (!b) return;
     IB_UI.metric = b.dataset.ibMetric;
-    IB_UI.more = IB_PRIMARY_KEYS.indexOf(IB_UI.metric) < 0;
+    if (IB_PRIMARY_KEYS.indexOf(IB_UI.metric) >= 0) IB_UI.more = false;   /* 기본 항목을 고르면 기타 목록은 접습니다 */
     ibSaveUi(); ibRender();
   });
-  /* 목표 체중 칸에서 Enter — 저장 (2026-11-30) */
+  /* 목표 체중 칸에서 Enter — 저장, Escape — 입력 취소 (2026-11-30) */
   card.addEventListener('keydown', ev=>{
-    if (ev.key !== 'Enter') return;
-    if (ev.target && ev.target.id === 'ibGoalInput'){ ev.preventDefault(); ibGoalSave(ev.target.value); }
+    if (!ev.target || ev.target.id !== 'ibGoalInput') return;
+    if (ev.key === 'Enter'){ ev.preventDefault(); ibGoalSave(ev.target.value); }
+    else if (ev.key === 'Escape'){ ev.preventDefault(); IB_GOAL_DRAFT = null; ev.target.blur(); ibRender(); }
   });
 }
 
