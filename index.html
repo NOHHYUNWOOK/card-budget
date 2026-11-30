@@ -1996,17 +1996,25 @@ body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view
 
 /* ===================== 🏃 러닝 탭 (2026-11-29) ===================== */
 /* 달력·기간 같은 날짜 개념이 있어 상단 기간 필터·바로가기는 이 탭에서만 숨깁니다 */
-body[data-view="run"] #monthSeg,body[data-view="run"] #jumpNav{display:none!important}
+/* 러닝 탭에서도 상단 패널 바로가기는 그대로 씁니다 — 달 선택만 숨깁니다 (2026-11-30) */
+body[data-view="run"] #monthSeg,body[data-view="run"] .topnav-sep{display:none!important}
 body[data-view="run"] #btnCardCfg,body[data-view="run"] #btnAccCfg,body[data-view="run"] #btnStockCfg{display:none!important}
 body[data-view="run"] .cv-card,body[data-view="run"] .cv-bank,body[data-view="run"] .cv-stock,body[data-view="run"] .cv-settle{display:none!important}
 body[data-view="card"] .cv-run,body[data-view="bank"] .cv-run,body[data-view="stock"] .cv-run,body[data-view="settle"] .cv-run{display:none!important}
 body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="stock"] .run-duo,body[data-view="settle"] .run-duo{display:none!important}
 
 .run-bar{display:flex;flex-direction:column;gap:10px;padding:2px 0 0}
+/* 바로가기로 이동한 요약 패널 — 카드 없는 섹션이라 안쪽 요약 상자에 테두리를 잠깐 보여 줍니다 (2026-11-30) */
+#runSumCard.jumpflash{box-shadow:none!important}
+#runSumCard.jumpflash #runKpis{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 1px #b9cdf7}
 .run-perseg{display:inline-flex;background:#e7eaf1;border-radius:12px;padding:3px;gap:2px;align-self:flex-start;max-width:100%}
 .run-perseg button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-size:13px;font-weight:750;color:#5b6473;transition:.15s}
 .run-perseg button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(16,24,40,.14)}
-.run-range{font-size:11.5px;font-weight:650;color:var(--ink2)}
+.run-range{font-size:11.5px;font-weight:650;color:var(--ink2);line-height:1.55;word-break:keep-all}
+/* 요약 네 칸 아래 — 직전 기간 대비 증감 (양수 파랑 · 음수 빨강 · 0/자료없음 회색, 2026-11-30 요청) */
+.run-kpi .s.cmp-up{color:#1d4ed8;font-weight:800}
+.run-kpi .s.cmp-dn{color:#d92d20;font-weight:800}
+.run-kpi .s.cmp-flat{color:#9aa3b2}
 
 .run-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px}
@@ -2666,12 +2674,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   <!-- ===================== 🏃 러닝 (2026-11-29) =====================
        가민 커넥트(Forerunner 265) 러닝 기록은 비공개 저장소 data/running.json 에서 🔄 동기화로 받아옵니다.
        공개 저장소·공개 페이지에는 개인 러닝 자료를 넣지 않습니다. -->
-  <section class="cv-run run-bar" aria-label="러닝 기간 선택과 요약">
+  <section class="cv-run run-bar" id="runSumCard" aria-label="러닝 기간 선택과 요약">
     <nav class="run-perseg" id="runPeriod" role="group" aria-label="요약 기간">
       <button type="button" data-run-period="today" class="on" aria-selected="true">오늘</button>
       <button type="button" data-run-period="week" aria-selected="false">이번주</button>
       <button type="button" data-run-period="month" aria-selected="false">이번달</button>
       <button type="button" data-run-period="year" aria-selected="false">올해</button>
+      <button type="button" data-run-period="all" aria-selected="false">전체</button>
     </nav>
     <div class="run-range" id="runRange">가민 자료를 불러오는 중…</div>
     <div class="run-kpis" id="runKpis"></div>
@@ -11693,7 +11702,10 @@ const JUMP_SETS = {
          ['cardChartCard', '카드사/분류'], ['detailCard', '내역']],
   bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
   settle: [['settleSummary', '요약'], ['settleCard', '정산표'], ['settleAnnualCard', '연간'], ['settleCatCard', '분류']],
-  stock: [['stkPaneSummary', '요약'], ['stkPaneMy', '내 계좌'], ['stkPaneParent', '부모님'], ['stkPaneIdx', '지수/관심']]
+  stock: [['stkPaneSummary', '요약'], ['stkPaneMy', '내 계좌'], ['stkPaneParent', '부모님'], ['stkPaneIdx', '지수/관심']],
+  /* 러닝 탭 패널 바로가기 — 상단 제목줄(스크롤해도 위에 붙는 줄)에서 각 패널로 (2026-11-30 요청) */
+  run: [['runSumCard', '요약'], ['runPbCard', 'PB'], ['runCalCard', '달력'],
+        ['runMainCard', '주요관심사'], ['runDetailCard', '세부지표'], ['runInbodyCard', '인바디']]
 };
 function viewMonths(){
   if (VIEW === 'bank'){
@@ -15834,8 +15846,8 @@ const RUN_DETAILS = [
   ['te', '훈련 효과', '유산소', '#16a34a']
 ];
 const RUN_SUM_DETAIL = {elev: 1, cal: 1};   /* 합계로 보는 지표 */
-/* 요약 기간 버튼 — 오늘 / 이번주 / 이번달 / 올해 (2026-11-30 요청) */
-const RUN_PERIOD_LABEL = {today: '오늘', week: '이번주', month: '이번달', year: '올해'};
+/* 요약 기간 버튼 — 오늘 / 이번주 / 이번달 / 올해 / 전체 (2026-11-30 요청) */
+const RUN_PERIOD_LABEL = {today: '오늘', week: '이번주', month: '이번달', year: '올해', all: '전체'};
 const RUN_GRAN_LABEL = {day: '일별', week: '주별', month: '월별', year: '연별'};
 
 /* ---------- 값 서식 ---------- */
@@ -15929,13 +15941,95 @@ function runStats(list){
   });
   return {n: n, km: km, sec: sec, pace: km > 0 ? sec / km : null, hr: hrSec ? hrTot / hrSec : null};
 }
-/* 요약 기간 범위 — 오늘 / 이번 주(월요일~오늘) / 이번 달(1일~말일) / 올해(1월 1일~12월 31일) (2026-11-30) */
+/* 요약 기간 범위 — 오늘 / 이번 주(월요일~오늘) / 이번 달(1일~말일) / 올해(1월 1일~12월 31일) / 전체(가민 기록 처음~마지막) (2026-11-30) */
 function runWindow(period){
   const to = runToday(), from = new Date(to);
+  if (period === 'all'){
+    const all = runAll();
+    if (!all.length) return {from: to, to};
+    const first = runParseDay(all[0].date), last = runParseDay(all[all.length - 1].date);
+    return {from: first || to, to: last || to};       /* 가민 시계로 잰 전체 기록 */
+  }
   if (period === 'week'){ from.setDate(from.getDate() - ((from.getDay() + 6) % 7)); return {from, to}; }
   if (period === 'month'){ from.setDate(1); return {from, to}; }
   if (period === 'year'){ from.setMonth(0, 1); return {from, to: new Date(to.getFullYear(), 11, 31)}; }
   return {from: to, to};                    /* 오늘 */
+}
+/* 2025-08-26 → 2025.8.26 — 전체 기간처럼 해가 넘어가는 범위에 (2026-11-30) */
+function runFmtDot(s){ const d = runParseDay(s); return d ? d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() : '—'; }
+/* 직전 기간 — 오늘은 이전 마지막 러닝 하루 / 이번주는 지난주 / 이번달은 지난달 / 올해는 작년 / 전체는 없음 (2026-11-30) */
+function runPrevWindow(period){
+  const to = runToday();
+  if (period === 'today'){
+    let last = '';
+    runAll().forEach(r=>{
+      const d = runParseDay(r.date);
+      if (d && d < to && String(r.date) > last) last = String(r.date);
+    });
+    if (!last) return null;
+    const d = runParseDay(last);
+    return {from: d, to: d, label: '직전 러닝 ' + runFmtDate(last)};
+  }
+  if (period === 'week'){
+    const ws = new Date(to); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));   /* 이번 주 월요일 */
+    const pf = new Date(ws); pf.setDate(pf.getDate() - 7);
+    const pt = new Date(ws); pt.setDate(pt.getDate() - 1);                         /* 지난 일요일 */
+    return {from: pf, to: pt, label: '지난주 ' + runFmtMd(runYmd(pf)) + '~' + runFmtMd(runYmd(pt))};
+  }
+  if (period === 'month'){
+    const pf = new Date(to.getFullYear(), to.getMonth() - 1, 1);
+    const pt = new Date(to.getFullYear(), to.getMonth(), 0);
+    return {from: pf, to: pt, label: '지난달 ' + runFmtMd(runYmd(pf)) + '~' + runFmtMd(runYmd(pt))};
+  }
+  if (period === 'year'){
+    return {from: new Date(to.getFullYear() - 1, 0, 1), to: new Date(to.getFullYear() - 1, 11, 31),
+            label: '작년(' + (to.getFullYear() - 1) + ') 대비'};
+  }
+  return null;                                    /* 전체 — 비교 없음 */
+}
+/* 증감 한도 — 직전 기간 자료가 없거나 기간이 전체면 회색 안내만 (2026-11-30) */
+function runCmpNone(txt, title){ return {txt: txt, cls: 'cmp-flat', title: title || ''}; }
+/* 요약 네 칸 아래에 넣을 증감 — 평균심박수 / 평균페이스 / 총거리 / 총시간 (2026-11-30 요청) */
+function runCmp(period, cur){
+  if (period === 'all')
+    return [runCmpNone('비교 없음', '전체 기간이라 비교할 직전 기간이 없습니다'),
+            runCmpNone('비교 없음', ''), runCmpNone('비교 없음', ''), runCmpNone('비교 없음', '')];
+  const pw = runPrevWindow(period);
+  const prev = pw ? runStats(runInRange(pw.from, pw.to)) : null;
+  if (!pw || !prev || !prev.n){
+    const ti = pw ? pw.label + ' · 러닝 기록 없음' : '비교할 직전 기간이 없습니다';
+    return [runCmpNone('비교 기록 없음', ti), runCmpNone('비교 기록 없음', ti),
+            runCmpNone('비교 기록 없음', ti), runCmpNone('비교 기록 없음', ti)];
+  }
+  /* 숫자 위에 마우스를 올리면 비교 대상을 볼 수 있게 */
+  const title = pw.label + ' · ' + prev.n + '회 · ' + runFmtKm(prev.km, 1) + ' km · ' +
+    (prev.hr ? Math.round(prev.hr) + ' bpm' : '—') + ' · ' + (prev.pace ? runFmtPace(prev.pace) + ' /km' : '—');
+  const zero = () => runCmpNone('변화 없음', title);
+  const out = [];
+  /* ① 평균 심박수 */
+  if (cur.hr && prev.hr){
+    const d = Math.round(cur.hr) - Math.round(prev.hr);
+    out.push(d ? {txt: (d > 0 ? '+' : '') + d + ' bpm', cls: d > 0 ? 'cmp-up' : 'cmp-dn', title: title} : zero());
+  } else out.push(runCmpNone('기록 없음', title));
+  /* ② 평균 페이스 — 빨라진 만큼을 + 로 보여 줍니다 (적을수록 빠름) */
+  if (cur.pace && prev.pace){
+    const d = Math.round(prev.pace - cur.pace);           /* + = 단축(개선), - = 지연 */
+    out.push(d ? {txt: (d > 0 ? '+' : '-') + runFmtPace(Math.abs(d)) + ' ' + (d > 0 ? '빠름' : '느림'),
+                  cls: d > 0 ? 'cmp-up' : 'cmp-dn', title: title} : zero());
+  } else out.push(runCmpNone('기록 없음', title));
+  /* ③ 총 거리 */
+  const dk = cur.km - prev.km;
+  out.push(Math.abs(dk) < 0.05 ? zero()
+    : {txt: (dk > 0 ? '+' : '-') + Math.abs(dk).toFixed(1) + ' km', cls: dk > 0 ? 'cmp-up' : 'cmp-dn', title: title});
+  /* ④ 총 시간 */
+  const ds = Math.round(cur.sec - prev.sec);
+  out.push(Math.abs(ds) < 30 ? zero()
+    : {txt: (ds > 0 ? '+' : '-') + runDurAbs(Math.abs(ds)), cls: ds > 0 ? 'cmp-up' : 'cmp-dn', title: title});
+  return out;
+}
+/* 증감용 시간 — 1분이 안 되면 초, 그 이상은 '12분'·'1시간 12분' */
+function runDurAbs(sec){
+  return sec < 60 ? Math.round(sec) + '초' : runFmtDurShort(sec);
 }
 /* 단위별 묶음 — day: 러닝을 뛴 날짜 전부 / week: 최근 12주 / month: 최근 12개월 / year: 전체 연도 */
 function runAgg(unit){
@@ -16024,30 +16118,38 @@ function runSummaryRender(){
     if (rg) rg.textContent = '가민 커넥트 자료 없음';
     return;
   }
-  const w = runWindow(RUN_UI.period);
+  const period = RUN_UI.period;
+  const w = runWindow(period);
   const list = runInRange(w.from, w.to);
   const st = runStats(list);
   const a = runYmd(w.from), b = runYmd(w.to);
-  const rangeTxt = (RUN_PERIOD_LABEL[RUN_UI.period] || '오늘') + ' · ' +
-    (a === b ? runFmtDate(a) : runFmtMd(a) + ' ~ ' + runFmtMd(b));
-  if (rg) rg.textContent = rangeTxt + (st.n ? ' · ' + st.n + '회' : ' · 기록 없음');
+  /* 기간 줄에 횟수·총거리·총시간을 함께 — 예전에 요약 카드 아래 작게 있던 기준 글씨를 이 줄로 옮겼습니다 (2026-11-30) */
+  let rangeTxt = (RUN_PERIOD_LABEL[period] || '오늘') + ' · ' +
+    (period === 'all' ? runFmtDot(a) + ' ~ ' + runFmtDot(b)
+                      : (a === b ? runFmtDate(a) : runFmtMd(a) + ' ~ ' + runFmtMd(b)));
+  rangeTxt += st.n ? ' · ' + st.n + '회 · ' + runFmtKm(st.km, 1) + ' km · ' + runFmtDurShort(st.sec)
+                   : ' · 기록 없음';
+  if (rg) rg.textContent = rangeTxt;
   if (!el) return;
   const tiles = st.n ? [
-    ['평균 심박수', st.hr ? Math.round(st.hr) : '—', 'bpm', st.n + '회 기준'],
-    ['평균 페이스', st.pace ? runFmtPace(st.pace) : '—', '/km', st.km ? runFmtKm(st.km, 1) + ' km 기준' : '기록 없음'],
-    ['총 거리', runFmtKm(st.km, 1), 'km', '러닝 ' + st.n + '회'],
-    ['총 시간', runFmtHm(st.sec), '', runFmtDurShort(st.sec)]
+    ['평균 심박수', st.hr ? Math.round(st.hr) : '—', 'bpm'],
+    ['평균 페이스', st.pace ? runFmtPace(st.pace) : '—', '/km'],
+    ['총 거리', runFmtKm(st.km, 1), 'km'],
+    ['총 시간', runFmtHm(st.sec), '']
   ] : [
     /* 그 기간에 러닝이 없으면 숫자를 비워 둡니다 — 0처럼 보이는 값 대신 '—' (2026-11-30) */
-    ['평균 심박수', '—', 'bpm', '기록 없음'],
-    ['평균 페이스', '—', '/km', '기록 없음'],
-    ['총 거리', '—', 'km', '기록 없음'],
-    ['총 시간', '—', '', '기록 없음']
+    ['평균 심박수', '—', 'bpm'],
+    ['평균 페이스', '—', '/km'],
+    ['총 거리', '—', 'km'],
+    ['총 시간', '—', '']
   ];
-  el.innerHTML = tiles.map(t=>
-    '<div class="run-kpi"><span class="k">' + t[0] + '</span>' +
-    '<span class="v">' + t[1] + (t[2] ? '<small>' + t[2] + '</small>' : '') + '</span>' +
-    '<span class="s">' + t[3] + '</span></div>').join('');
+  const cmp = st.n ? runCmp(period, st) : null;
+  el.innerHTML = tiles.map((t, i)=>{
+    const c = cmp ? cmp[i] : runCmpNone('기록 없음');
+    return '<div class="run-kpi"><span class="k">' + t[0] + '</span>' +
+      '<span class="v">' + t[1] + (t[2] ? '<small>' + t[2] + '</small>' : '') + '</span>' +
+      '<span class="s ' + c.cls + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>' + esc(c.txt) + '</span></div>';
+  }).join('');
 }
 
 /* ---------- PB(2) ---------- */
