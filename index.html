@@ -8895,8 +8895,9 @@ function settingsSnapshot(remoteJson){
                 hlPresets:HL.presets.map(p=> ({id:p.id, color:p.color, label:p.label})),
                 hlRetired:Object.assign({}, HL.retired),
                 updatedAt: OUTBOX.settingsAt || nowIso()};
-  /* 인바디 목표 체중 — 이 기기에 없으면 원격 값을 그대로 보존합니다 (2026-11-30) */
-  if (IB_UI.goalKg > 0){ snap.inbodyGoal = +IB_UI.goalKg; snap.inbodyGoalAt = IB_UI.goalAt || nowIso(); }
+  /* 인바디 목표 체중 — 저장·초기화한 기록(goalAt)이 있으면 그대로 올리고, 없으면 원격 값을 보존합니다 (2026-11-30) */
+  if (IB_UI.goalAt && IB_UI.goalKg > 0){ snap.inbodyGoal = +IB_UI.goalKg; snap.inbodyGoalAt = IB_UI.goalAt; }
+  else if (IB_UI.goalAt){ snap.inbodyGoal = null; snap.inbodyGoalAt = IB_UI.goalAt; }   /* 초기화도 기기끼리 맞춥니다 */
   else if (remoteJson && remoteJson.inbodyGoalAt){ snap.inbodyGoal = remoteJson.inbodyGoal; snap.inbodyGoalAt = String(remoteJson.inbodyGoalAt); }
   /* 화면 잠금 — 이 기기에 설정 기록이 있거나 켜 둔 잠금(PIN 해시)이 있으면 싣고, 없으면 원격 값을 그대로 보존합니다 (2026-11-26) */
   if (LOCK.updatedAt || (LOCK.on && LOCK.hash)){
@@ -9080,10 +9081,15 @@ function applyRemoteSettings(p){
   if (p.inbodyGoalAt){
     const rGoalAt = Date.parse(p.inbodyGoalAt) || 0, lGoalAt = Date.parse(IB_UI.goalAt) || 0;
     const gv = +p.inbodyGoal;
-    if (rGoalAt > lGoalAt && isFinite(gv) && gv >= 30 && gv <= 200){
-      IB_UI.goalKg = Math.round(gv * 10) / 10;
-      IB_UI.goalAt = String(p.inbodyGoalAt);
-      ibSaveUi(); changed++;
+    if (rGoalAt > lGoalAt){
+      if (isFinite(gv) && gv >= 30 && gv <= 200){
+        IB_UI.goalKg = Math.round(gv * 10) / 10;
+        IB_UI.goalAt = String(p.inbodyGoalAt);
+        ibSaveUi(); changed++;
+      } else if (IB_UI.goalKg > 0){                 /* 다른 기기에서 초기화한 목표 */
+        IB_UI.goalKg = 0; IB_UI.goalAt = String(p.inbodyGoalAt);
+        ibSaveUi(); changed++;
+      }
     }
   }
   OUTBOX.settingsAt = p.updatedAt;
@@ -16955,7 +16961,7 @@ function ibBind(){
     const chipBtn = ev.target.closest('button[data-ib-goalchip]');
     if (chipBtn){ ibGoalSave(chipBtn.getAttribute('data-ib-goalchip')); return; }
     if (ev.target.closest('button[data-ib-goalclear]')){
-      delete IB_UI.goalKg; IB_UI.goalAt = '';
+      IB_UI.goalKg = 0; IB_UI.goalAt = new Date().toISOString();
       ibSaveUi();
       try { markSettingsDirty('목표 체중'); } catch(e){}
       toast('목표 체중을 기본값(현재 −10%)으로 되돌렸습니다');
