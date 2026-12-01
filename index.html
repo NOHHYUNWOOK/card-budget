@@ -11461,6 +11461,55 @@ function ensureBankDoc(month){
   if (!d.transfer || typeof d.transfer !== 'object' || Array.isArray(d.transfer)) d.transfer = {};
   return d;
 }
+/* ---------- 이자 자동 행 (2026-12-01 요청) ----------
+   토스 입출금·토스 모으기에 매달 1일 '이자' 줄을 0원으로 만들어 둡니다.
+   · 2027-01 부터만 — 2026-12 와 그 이전 달은 사용자가 직접 넣은 값을 그대로 둡니다.
+   · 한 달에 한 번만 만듭니다(seedInterest 기록). 사용자가 그 줄을 지우거나 이름을 바꾼 달은 다시 만들지 않습니다.
+   · 금액은 0원에서 시작하고, 자물쇠를 열어 계좌내역 '실행' 칸이나 내역 줄에서 그대로 고칩니다.
+   · 이 기록은 bank-YYYY-MM.json 에 함께 실려 다른 기기에서도 같은 달을 두 번 만들지 않습니다. */
+const INTEREST_ITEM = '이자';
+const INTEREST_ACCOUNTS = ['토스 입출금', '토스 모으기'];
+const INTEREST_FROM = '2027-01';
+function ensureInterestRows(month){
+  if (!/^\d{4}-\d{2}$/.test(String(month || ''))) return 0;
+  if (String(month) < INTEREST_FROM) return 0;              /* 2026-12 및 그 이전 달 — 손대지 않음 */
+  const d = BANK.months[month];
+  if (!d || !Array.isArray(d.rows)) return 0;
+  if (!d.seedInterest || typeof d.seedInterest !== 'object' || Array.isArray(d.seedInterest)) d.seedInterest = {};
+  let n = 0;
+  INTEREST_ACCOUNTS.forEach(acc=>{
+    if (BANK_ACCOUNTS.indexOf(acc) < 0) return;               /* 계좌 설정에서 지운 계좌는 건너뜁니다 */
+    if (d.seedInterest[acc]) return;                           /* 이미 만든 달 — 지웠어도 다시 만들지 않음 */
+    const hasRow = d.rows.some(r=> r.account === acc && normItemName(r.item) === INTEREST_ITEM);
+    if (hasRow){ d.seedInterest[acc] = nowIso(); return; }       /* 이미 들어 있는 줄 — 그대로 둠 */
+    const b = (d.budgets || {})[acc] || {};
+    if (Object.prototype.hasOwnProperty.call(b, INTEREST_ITEM) && b[INTEREST_ITEM] == null){
+      d.seedInterest[acc] = nowIso(); return;                   /* 항목째로 지운 달 */
+    }
+    const probe = {account: acc, date: month + '-01', item: INTEREST_ITEM, name: INTEREST_ITEM, amount: 0};
+    if (bankTombSet().has(bankRowKey(probe))){
+      d.seedInterest[acc] = nowIso(); return;                   /* 지운 줄 기록(tombstone)이 있음 */
+    }
+    d.rows.push({id: uid(), month: month, account: acc, date: month + '-01', item: INTEREST_ITEM, name: INTEREST_ITEM,
+      amount: 0, memo: '', order: bankNewOrder(d), orderAt: nowIso(), createdAt: nowIso(), editedAt: nowIso(), auto: INTEREST_ITEM});
+    d.seedInterest[acc] = nowIso();
+    n++;
+  });
+  if (n) d.updatedAt = nowIso();
+  return n;
+}
+/* 달을 열 때 이자 행을 채비합니다 — 새로 만들었으면 이 기기·저장소에 남깁니다 */
+function bankEnsureInterest(month){
+  const m = month || bankCurrentMonth();
+  if (!/^\d{4}-\d{2}$/.test(String(m || '')) || String(m) < INTEREST_FROM) return 0;
+  ensureBankDoc(m);
+  const n = ensureInterestRows(m);
+  if (n){
+    try { bankSave(); } catch(e){}
+    try { markBankDirty(m, {label: m.replace(/^\d{4}-0?/, '') + '월 ' + INTEREST_ITEM + ' 자동 행', action: '추가'}); } catch(e){}
+  }
+  return n;
+}
 function bankMonths(){
   return Object.keys(BANK.months).filter(m=> Array.isArray(BANK.months[m].rows) && BANK.months[m].rows.length).sort();
 }
@@ -11784,14 +11833,19 @@ function bankItemList(month, account){
   const isIn = n => {
     const tr = bankTransferInfo(month, account, n);   /* 계좌이동 — 저장한 방향을 그대로 (2026-11-25) */
     if (tr) return tr.dir === 'in';
-    const r = rows.find(x=> x.item === n);
-    if (r) return r.amount > 0;
+    const rs = rows.filter(x=> x.item === n);
+    const sum = rs.reduce((s, x)=> s + (+x.amount || 0), 0);
+    if (sum > 0) return true;
+    if (sum < 0) return false;
+    /* 0원짜리 줄만 있는 항목은 아래 방향(itemDir·기본 항목·이름)을 따릅니다 (2026-12-01)
+       — 예전에는 r.amount > 0 이 false 라 '이자'·'받기' 같은 수입 항목도 지출로 잡혔습니다. */
     /* 분류 ＋ 추가 로 만든 항목 — 함께 저장한 수입/지출을 따릅니다 (2026-11-26) */
     const cdir = (((d.itemDir || {})[account]) || {})[n];
     if (cdir === 'in' || cdir === 'out') return cdir === 'in';
     if (base.in.indexOf(n) >= 0) return true;
     if (base.out.indexOf(n) >= 0) return false;
-    return /월급|급여|이자|이월금|여유금|채우기|N빵|부수입|의료비|수입/.test(n);
+    if (/월급|급여|이자|이월금|여유금|채우기|N빵|부수입|의료비|수입|받기$/.test(n)) return true;
+    return false;                                     /* 0원 지출 줄·모르는 이름 — 지출로 */
   };
   return {in: names.filter(isIn), out: names.filter(n=> !isIn(n))};
 }
@@ -11895,10 +11949,32 @@ function bankYearTotals(sel, account){
   return {inc: inc, exp: exp, n: n, bal: last ? bankTotals(last, account).bal : 0};
 }
 function bankMoney(v){ return (v < 0 ? '−' : '') + fmt(Math.abs(v)); }
+/* 그 줄이 수입 쪽인가 — 금액이 0원이거나 조정 줄과 상쇄돼 0이 된 때도
+   항목 방향(계좌이동·분류＋추가·기본 항목·이름)으로 부호와 색을 고릅니다 (2026-12-01) */
+function bankRowIsIn(r){
+  if (!r) return false;
+  if (r.amount > 0) return true;
+  if (r.amount < 0) return false;
+  const m = String(r.month || '').slice(0, 7) || bankCurrentMonth();
+  const tr = bankTransferInfo(m, r.account, r.item);
+  if (tr) return tr.dir === 'in';
+  const d = BANK.months[m] || {};
+  const idr = ((d.itemDir || {})[r.account] || {})[r.item];
+  if (idr === 'in' || idr === 'out') return idr === 'in';
+  const base = BANK_ITEMS_BASE[r.account] || {in: [], out: []};
+  if (base.in.indexOf(r.item) >= 0) return true;
+  if (base.out.indexOf(r.item) >= 0) return false;
+  return /월급|급여|이자|이월금|여유금|채우기|N빵|부수입|의료비|수입|받기$/.test(String(r.item || ''));
+}
 function bankAmountCell(r){
-  return r.amount > 0 ? '+' + fmt(r.amount) + '원' : '−' + fmt(-r.amount) + '원';
+  if (r.amount > 0) return '+' + fmt(r.amount) + '원';
+  if (r.amount < 0) return '−' + fmt(-r.amount) + '원';
+  /* 0원 줄 — '+0원' 또는 '−0원', 항목 방향대로 (2027-01 이자·받기 0원 등) */
+  return (bankRowIsIn(r) ? '+' : '−') + fmt(0) + '원';
 }
 function renderBank(){
+  /* 2027-01 부터는 토스 입출금·토스 모으기에 '이자' 줄(0원)을 달을 열 때 한 번 만들어 둡니다 (2026-12-01) */
+  try { if (!bankYearMode()) bankEnsureInterest(bankCurrentMonth()); } catch(e){}
   renderBankSummary();
   renderBankItems();
   renderBankCharts();
@@ -12199,7 +12275,9 @@ function bankSumItemRows(month, acc){
     /* 빈 항목은 감춰 한눈에 보이게. 이월금은 이 계좌에 자료가 있을 때만 보입니다.
        사용자가 '분류 ＋ 추가'로 직접 만든 항목과 예산을 0원으로 정한 항목은 비어 있어도 보여 줍니다 (2026-11-26). */
     const custom = ((d0.itemDir || {})[acc] || {})[item];
-    if (!bud && !act && !custom && !(isCarryName(item) && hasAny) && !bankBudgetIsSet(month, acc, item)) return;
+    /* 0원짜리 거래·조정 줄만 있어도 계좌내역에 올립니다 (2026-12-01) */
+    const hasRow = bankItemActSet(month, acc, item);
+    if (!bud && !act && !custom && !hasRow && !(isCarryName(item) && hasAny) && !bankBudgetIsSet(month, acc, item)) return;
     out.push({item: item, dir: dir, bud: bud, act: act});
   };
   list.in.forEach(it=> push(it, 'in'));
@@ -12213,7 +12291,9 @@ function bankSumItemRows(month, acc){
     if (moveAnyInfo(acc, name) || isCarryName(name)) return;
     const bud = bankBudget(month, acc, name);
     const act = bankItemActual(month, acc, name);
-    if (!bud && !act) return;                    /* 비어 있는 항목은 감춥니다 */
+    /* 0원 계좌이동 줄(토스 모으기 보내기·받기 등)도 올립니다 (2026-12-01).
+       비어 있는 항목은 감춥니다. */
+    if (!bud && !act && !bankItemActSet(month, acc, name)) return;
     trDone[name] = 1;
     out.push({item: name, dir: dir === 'in' ? 'in' : 'out', bud: bud, act: act, fixed: true, transfer: true});
   };
@@ -13155,7 +13235,7 @@ function renderBankDetail(){
         '<td class="bacc">' + bankCatBtnHtml(r) + '</td>' +
         '<td class="bname">' + (r.virtual ? '' : '<div class="mline">' + hlBtnHtml('bank', r.id, r.highlight)) + '<span class="nm" title="' + esc(r.name) + '">' + esc(r.name || r.item) + '</span>' + (r.virtual ? '' : '</div>') +
           '<span class="memo" title="' + esc(memo) + '">' + esc(memo) + '</span></td>' +
-        '<td class="bamt ' + (r.amount > 0 ? 'inc' : 'out') + '"' + (r.formula ? ' title="' + esc(r.formula) + ' = ' + (r.amount > 0 ? '+' : '−') + fmt(Math.abs(r.amount)) + '원"' : '') + '>' + bankAmountCell(r) + badges + '</td>' +
+        '<td class="bamt ' + (bankRowIsIn(r) ? 'inc' : 'out') + '"' + (r.formula ? ' title="' + esc(r.formula) + ' = ' + (r.amount > 0 ? '+' : '−') + fmt(Math.abs(r.amount)) + '원"' : '') + '>' + bankAmountCell(r) + badges + '</td>' +
       '</tr>';
     }).join('');
   }
@@ -13714,6 +13794,7 @@ function bankMonthPayload(month, remoteJson){
     budgetAt: outBAt,
     map: d.map || ((remoteJson && remoteJson.map) || {}),
     settlement: d.settlement || ((remoteJson && remoteJson.settlement) || null),
+    seedInterest: (d.seedInterest && typeof d.seedInterest === 'object' && !Array.isArray(d.seedInterest)) ? d.seedInterest : {},
     deleted: delOut.slice(-300)};
 }
 async function pushBankMonth(month){
@@ -13950,6 +14031,13 @@ function applyBankPayload(p){
     });
   }
   if (p.settlement && (!doc.settlement || remoteAt > localAt)) doc.settlement = p.settlement;
+  /* 이자 자동 행을 이미 만든 기록 — 다른 기기에서 같은 달을 두 번 만들지 않게 (2026-12-01) */
+  if (p.seedInterest && typeof p.seedInterest === 'object' && !Array.isArray(p.seedInterest)){
+    if (!doc.seedInterest || typeof doc.seedInterest !== 'object' || Array.isArray(doc.seedInterest)) doc.seedInterest = {};
+    INTEREST_ACCOUNTS.forEach(a=>{
+      if (String(p.seedInterest[a] || '').trim() && !doc.seedInterest[a]){ doc.seedInterest[a] = String(p.seedInterest[a]); changed++; }
+    });
+  }
   if (typeof p.cardLink === 'boolean' && (!doc.cardLink || remoteAt > localAt)) doc.cardLink = p.cardLink;
   /* 서버 기준 자동 정리 (2026-11-25) — 이 달에 이 기기에서 아직 못 올린 편집이 없으면,
      서버 파일에 없는 이 기기 은행 줄(옛 중복·(정산 조정) 유령 줄)을 지워 서버와 1원까지 맞춥니다.
