@@ -13202,8 +13202,8 @@ function renderBankDetail(){
     let inc = 0, exp = 0;
     rows.forEach(r=>{ if (r.amount > 0) inc += r.amount; else exp -= r.amount; });
     sumBox.innerHTML = '<span class="lbl">합계</span>' +
-      '<span class="lbl" style="color:#0f7a42">' + (yMode ? '연간 입금' : '입금') + '</span><span class="v" style="color:#0f7a42">+' + fmt(inc) + '<small>원</small></span>' +
-      '<span class="lbl">출금</span><span class="v" style="color:#d92d20">−' + fmt(exp) + '<small>원</small></span>' +
+      '<span class="lbl" style="color:#0f7a42">' + (yMode ? '연간 입금' : '입금') + '</span><span class="v" style="color:#0f7a42">' + (inc ? '+' + fmt(inc) : '0') + '<small>원</small></span>' +
+      '<span class="lbl">출금</span><span class="v" style="color:#d92d20">' + (exp ? '−' + fmt(exp) : '0') + '<small>원</small></span>' +
       '<span class="n">· <b>' + fmt(rows.length) + '</b>건 · ' + (yMode ? '순액 ' + fmt(inc - exp) + '원' : '잔액 ' + fmt(inc - exp) + '원') + '</span>';
     sumBox.classList.toggle('hidden', !rows.length);
   }
