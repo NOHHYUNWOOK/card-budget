@@ -16328,7 +16328,7 @@ function renderHlSheet(){
   const editing = hlDraft.editId ? list.find(p=> p.id === hlDraft.editId) : null;
   const usedBy = c => list.find(p=> p.color === c.key && (!editing || p.id !== editing.id));
   body.innerHTML =
-    '<div class="sec-title">' + (editing ? '이름·색 바꾸기' : (planScope ? '새 하이라이트' : '새 하이라이트')) + '</div>' +
+    '<div class="sec-title">' + (editing ? '이름·색 바꾸기' : '새 하이라이트') + '</div>' +
     '<div class="hlpal">' + HL_PALETTE.map(c=>{
       const taken = usedBy(c);
       return '<button type="button" class="hlswatch' + (hlDraft.color === c.key ? ' on' : '') + '" data-hlcolor="' + c.key + '" ' +
