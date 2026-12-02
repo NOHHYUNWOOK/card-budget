@@ -8787,6 +8787,18 @@ async function ghFetch(url, token, raw){
 const OUTBOX_KEY = LS_KEY + '.outbox';
 const PUSHED_KEY = LS_KEY + '.pushed';
 const GH_API = 'https://api.github.com/repos/';
+/* 변경분 분할(쪼개기) 업로드 (2026-12-02)
+   · 카드 `2026-12.json` 은 원본 39KB → PUT 본문 base64 52KB 라 회사 보안망에서 막힙니다.
+   · 바뀐 행만 `YYYY-MM--patch.json`(큰 diff 면 `--patch-1.json`…)로 올리고, 읽을 때
+     `YYYY-MM.json` + 패치들을 행 id·rowKey 와 시각(editedAt·excludedAt·highlightAt·orderAt) 기준으로 합칩니다.
+   · Cloudflare Worker(실시간 반영)는 지금처럼 `YYYY-MM.json` 에만 쓰므로 그대로 호환됩니다. */
+const FULLPUT_SAFE_B64 = 32000;   /* 이 크기(base64) 이하는 어디서나 한 번에 올립니다 */
+const PATCH_SPLIT_B64 = 20000;    /* diff 가 이보다 크면 여러 파일로 나눕니다 */
+const PATCH_CHUNK_B64 = 15000;    /* 패치 한 파일 목표 (원본 JSON ~11KB, chunk 표시까지 넣어 16KB 이하) */
+const FULLPUT_KEY = LS_KEY + '.fullput';
+const PATCH_RE = /^(\d{4}-\d{2})--patch(?:-(\d+))?\.json$/;
+let FULLPUT_BLOCK = null;         /* {size, at} — 이 기기 네트워크가 막은 전체 PUT 크기 */
+let PATCH_LOG = [];               /* 최근 분할 업로드 기록 (진단용, 최대 20건) */
 const READONLY_MSG = '읽기 전용 토큰이라 이 기기에만 저장됐습니다 (다른 기기와 공유하려면 토큰 Contents 권한을 Read and write로 변경)';
 /* details — 아직 저장소에 올라가지 않은 변경을 사람이 읽을 수 있게 적어 둔 목록 (최근 30건) (2026-11-26) */
 let OUTBOX = {months:{}, settings:false, settingsAt:null, deleted:[], bmonths:{}, bdeleted:[], details:[]};
@@ -8842,6 +8854,7 @@ function loadOutbox(){
     const q = JSON.parse(localStorage.getItem(PUSHED_KEY) || 'null');
     if (q && typeof q === 'object') Object.keys(q).forEach(m=>{ if (Array.isArray(q[m])) PUSHED[m] = q[m].slice(); });
   } catch(e){}
+  fullPutBlockLoad();
 }
 function saveOutbox(){
   pruneOutbox();
@@ -9016,25 +9029,323 @@ function monthPayload(month, remoteJson){
           deleted:(OUTBOX.deleted || []).filter(d=> d.m === month && !currentKeys.has(d.k)).map(d=> d.k).slice(-200),
           rows: rows.map(rowForStore).concat(extra.map(rowForStore))};
 }
+/* ------------------------------------------------------------
+   변경분 분할(쪼개기) 업로드 (2026-12-02)
+   · 회사 보안망이 큰 PUT(카드 2026-12.json 은 base64 52KB)을 막습니다.
+   · 작은 달은 지금처럼 `YYYY-MM.json` 한 번에, 큰 달은 바뀐 행만 `YYYY-MM--patch.json`
+     (diff 가 크면 `--patch-1.json`, `--patch-2.json`…)로 나눠 올립니다.
+   · 읽을 때는 base + 패치들을 행 id·rowKey 로 짝지어 각 시각이 더 나중인 값을 씁니다.
+   ------------------------------------------------------------ */
+function fullPutBlockLoad(){
+  FULLPUT_BLOCK = null;
+  try {
+    const p = JSON.parse(localStorage.getItem(FULLPUT_KEY) || 'null');
+    if (p && +p.size > 0) FULLPUT_BLOCK = {size:+p.size, at:String(p.at || '')};
+  } catch(e){}
+}
+function fullPutBlockSave(){
+  try {
+    if (FULLPUT_BLOCK) localStorage.setItem(FULLPUT_KEY, JSON.stringify(FULLPUT_BLOCK));
+    else localStorage.removeItem(FULLPUT_KEY);
+  } catch(e){}
+}
+function patchName(month, i){ return month + (i ? '--patch-' + i : '--patch') + '.json'; }
+function patchFilePath(g, month, i){ return (g.dir ? g.dir + '/' : '') + patchName(month, i); }
+function patchSeq(name){ const m = PATCH_RE.exec(String(name || '')); return m ? (+(m[2] || 0)) : -1; }
+function patchLogAdd(text){
+  PATCH_LOG.push({at:nowIso(), text:String(text || '')});
+  if (PATCH_LOG.length > 20) PATCH_LOG = PATCH_LOG.slice(-20);
+}
+/* 그 행이 마지막으로 바뀐 시각 — 삭제 기록이 이보다 나중이면 지우고, 아니면 살립니다 */
+function rowStampMs(r){
+  if (!r) return 0;
+  let max = 0;
+  [r.editedAt, r.createdAt, r.excludedAt, r.highlightAt, r.orderAt].forEach(v=>{
+    const n = Date.parse(v || '') || 0; if (n > max) max = n;
+  });
+  return max;
+}
+/* 같은 줄 두 벌 합치기 — 내용은 editedAt, 칸별 상태는 각 시각이 더 나중인 쪽 */
+function mergeStoredRow(b, p){
+  if (!b) return Object.assign({}, p);
+  if (!p) return Object.assign({}, b);
+  const bt = Date.parse(b.editedAt || '') || 0, pt = Date.parse(p.editedAt || '') || 0;
+  const out = Object.assign({}, b);
+  if (pt > bt){
+    ['month','card','date','merchant','amount','category','memo','cardName','payType','formula','createdAt','editedAt'].forEach(f=>{
+      if (p[f] !== undefined) out[f] = p[f]; else delete out[f];
+    });
+  }
+  if (p.excludedAt && (Date.parse(p.excludedAt) || 0) > (Date.parse(b.excludedAt || '') || 0)){
+    out.excluded = !!p.excluded; out.excludedAt = p.excludedAt;
+  }
+  if (p.highlightAt && (Date.parse(p.highlightAt) || 0) > (Date.parse(b.highlightAt || '') || 0)){
+    out.highlight = p.highlight || ''; out.highlightAt = p.highlightAt;
+  }
+  if (p.order !== null && p.order !== undefined && isFinite(+p.order) &&
+      (Date.parse(p.orderAt || '') || 0) >= (Date.parse(b.orderAt || '') || 0)){
+    out.order = +p.order; if (p.orderAt) out.orderAt = p.orderAt;
+  }
+  return out;
+}
+/* base 월 파일 + 패치들 → 한 달치로 합칩니다 (읽기·업로드 기준 모두 여기를 거칩니다) */
+function mergePatchMonth(base, patches){
+  const out = Object.assign({}, (base && typeof base === 'object' && !Array.isArray(base)) ? base : {v:1});
+  out.rows = Array.isArray(out.rows) ? out.rows.map(r=> Object.assign({}, r)) : [];
+  const cats = Array.isArray(out.categories) ? out.categories.slice() : [];
+  const due = Object.assign({}, out.dueDates || {});
+  const dels = new Map();                 /* rowKey → 삭제 시각(ms) */
+  const idIdx = new Map();
+  out.rows.forEach((r, i)=>{ if (r && r.id) idIdx.set(String(r.id), i); });
+  (Array.isArray(patches) ? patches : []).forEach(p=>{
+    if (!p || typeof p !== 'object') return;
+    const at = Date.parse(p.updatedAt || '') || 0;
+    const seen = new Map();               /* 이 패치 안에서 같은 키가 몇 번째인지 */
+    (Array.isArray(p.rows) ? p.rows : []).forEach(raw=>{
+      if (!raw || typeof raw !== 'object') return;
+      const nr = normalizeRow(raw);
+      if (!nr) return;
+      const k = rowKey(nr);
+      let i = (raw.id && idIdx.has(String(raw.id))) ? idIdx.get(String(raw.id)) : -1;
+      if (i < 0){
+        const n = seen.get(k) || 0; seen.set(k, n + 1);
+        let hit = 0;
+        for (let j = 0; j < out.rows.length; j++){
+          if (rowKey(out.rows[j]) !== k) continue;
+          if (hit === n){ i = j; break; }
+          hit++;
+        }
+      }
+      if (i >= 0){
+        out.rows[i] = mergeStoredRow(out.rows[i], raw);
+        if (raw.id) idIdx.set(String(raw.id), i);
+      } else if (!(dels.has(k) && dels.get(k) >= rowStampMs(raw))){
+        out.rows.push(Object.assign({}, raw));
+        if (raw.id) idIdx.set(String(raw.id), out.rows.length - 1);
+      }
+    });
+    (Array.isArray(p.deleted) ? p.deleted : []).forEach(k=>{
+      const key = String(k || '').trim(); if (!key) return;
+      const dt = (p.deletedAt && p.deletedAt[key]) ? (Date.parse(p.deletedAt[key]) || 0) : at;
+      if (dt > (dels.get(key) || 0)) dels.set(key, dt);
+    });
+    (Array.isArray(p.categories) ? p.categories : []).forEach(c=>{
+      if (c && c.name && !cats.some(x=> x && x.name === c.name)) cats.push({name:c.name, color:c.color || '#64748b'});
+    });
+    if (p.dueDates && typeof p.dueDates === 'object'){
+      Object.keys(p.dueDates).forEach(m=>{ due[m] = Object.assign({}, due[m] || {}, p.dueDates[m] || {}); });
+    }
+  });
+  if (dels.size){
+    const del = Array.isArray(out.deleted) ? out.deleted.slice() : [];
+    out.rows = out.rows.filter(r=>{
+      const k = rowKey(r);
+      if (dels.has(k) && rowStampMs(r) <= dels.get(k)){ if (del.indexOf(k) < 0) del.push(k); return false; }
+      return true;
+    });
+    out.deleted = del;
+  }
+  if (cats.length) out.categories = cats;
+  if (Object.keys(due).length) out.dueDates = due;
+  return out;
+}
+/* 행을 비교할 때 쓰는 서명 — 시각 칸까지 넣어야 '분류만 바뀐' 것도 잡힙니다 */
+function patchRowSig(r){
+  return [r.month || '', r.card || '', String(r.date || '').slice(0, 10), String(r.merchant || '').trim(),
+          Math.round(+r.amount || 0), r.category || '', r.memo || '', r.cardName || '', r.payType || '',
+          r.excluded ? '1' : '0', r.formula || '', r.highlight || '',
+          (r.order === null || r.order === undefined) ? '' : Math.round(+r.order * 100),
+          r.editedAt || '', r.excludedAt || '', r.highlightAt || '', r.orderAt || ''].join('|');
+}
+/* base(패치까지 합친 원격)와 비교해 실제로 추가·수정된 행만 고릅니다 */
+function monthPatchRows(baseJson, localRows){
+  const baseRows = (baseJson && Array.isArray(baseJson.rows)) ? baseJson.rows.map(normalizeRow).filter(Boolean) : [];
+  const byId = new Map(), byKey = new Map();
+  baseRows.forEach(r=>{
+    if (r.id) byId.set(String(r.id), r);
+    const k = rowKey(r); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r);
+  });
+  const seen = new Map();
+  const out = [];
+  (localRows || []).forEach(r=>{
+    const k = rowKey(r);
+    let b = (r.id && byId.get(String(r.id))) || null;
+    if (!b){
+      const n = seen.get(k) || 0; seen.set(k, n + 1);
+      const arr = byKey.get(k) || []; b = arr[n] || null;
+    }
+    if (!b || patchRowSig(b) !== patchRowSig(r)) out.push(r);
+  });
+  return out;
+}
+function deletedTimesFor(month){
+  const at = {};
+  (OUTBOX.deleted || []).forEach(d=>{ if (d && d.k && d.m === month) at[d.k] = d.at || nowIso(); });
+  return at;
+}
+function patchChunkObj(month, rows, extra, at){
+  const o = {v:1, kind:'patch', month:month, updatedAt:at, rows:rows};
+  if (extra) Object.assign(o, extra);
+  return o;
+}
+/* 패치 하나가 너무 크면 원본 ~12KB(base64 ~16KB)씩 여러 파일로 나눕니다 */
+function splitPatchChunks(month, rows, extra, at){
+  const whole = patchChunkObj(month, rows, extra, at);
+  if (b64encodeUtf8(JSON.stringify(whole)).length <= Math.max(PATCH_CHUNK_B64, PATCH_SPLIT_B64)) return [whole];
+  const chunks = [];
+  let cur = [];
+  rows.forEach(r=>{
+    cur.push(r);
+    const probe = patchChunkObj(month, cur, chunks.length ? null : extra, at);
+    if (b64encodeUtf8(JSON.stringify(probe)).length > PATCH_CHUNK_B64 && cur.length > 1){
+      cur.pop();
+      chunks.push(patchChunkObj(month, cur, chunks.length ? null : extra, at));
+      cur = [r];
+    }
+  });
+  if (cur.length) chunks.push(patchChunkObj(month, cur, chunks.length ? null : extra, at));
+  return chunks;
+}
+/* 그 달의 패치 파일 이름들 — 폴더 목록(sha)을 먼저 보고, 못 읽으면 흔한 이름을 직접 확인 */
+async function ghMonthPatchNames(g, month){
+  try {
+    const dir = String(g.dir || '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+    const res = await fetch(GH_API + g.owner + '/' + g.repo + '/contents/' + dir + '?ts=' + Date.now(),
+      {cache:'no-store', headers:ghHeaders()});
+    if (res.ok){
+      const j = await res.json();
+      if (Array.isArray(j)){
+        return j.filter(x=> x && x.type === 'file' && PATCH_RE.test(x.name) && (PATCH_RE.exec(x.name) || [])[1] === month)
+                .map(x=> x.name).sort((a, b)=> patchSeq(a) - patchSeq(b));
+      }
+    }
+  } catch(e){}
+  const names = [];
+  for (let i = 0; i <= 4; i++){
+    const f = await ghGetFileObj(patchFilePath(g, month, i)).catch(()=> null);
+    if (f) names.push(patchName(month, i));
+    else if (i >= 1) break;
+  }
+  return names;
+}
+/* 원격의 그 달 상태 — base 와 기존 패치를 합친 것, 그리고 패치 파일 sha */
+async function ghMonthRemote(g, month){
+  const base = await ghGetFileObj(monthPath(g, month));
+  const patches = [], shas = {};
+  const names = await ghMonthPatchNames(g, month);
+  for (const nm of names){
+    const f = await ghGetFileObj((g.dir ? g.dir + '/' : '') + nm).catch(()=> null);
+    if (f && f.json){ patches.push(f.json); shas[nm] = f.sha; }
+  }
+  return {baseSha: base && base.sha, baseJson: base && base.json, patches: patches, patchShas: shas,
+          merged: mergePatchMonth(base && base.json, patches)};
+}
+/* 전체 PUT 이 '크기 때문에' 막힌 것인지 (권한·인증 실패는 패치로도 안 됩니다) */
+function putBlocked(r){
+  if (!r) return false;
+  if (r.readonly) return false;
+  if (r.status === 0 || r.status === 413) return true;
+  return /Failed to fetch|NetworkError|Load failed|network error|timed? ?out/i.test(String(r.message || ''));
+}
 async function pushMonth(month){
   const g = ghParse(); if (!g) throw new Error('저장소 주소가 없습니다');
   const path = monthPath(g, month);
-  let remote = await ghGetFileObj(path);
-  for (let attempt = 0; attempt < 2; attempt++){
-    const payload = monthPayload(month, remote && remote.json);
-    const r = await ghPutFileObj(path, payload, remote && remote.sha,
-      '웹앱에서 ' + month + ' 변경 반영 (' + payload.rows.length + '건)');
-    if (r.ok){
-      rememberMonthKeys(month);
-      S.rows.forEach(x=>{ if (x.month === month && x.src) delete x.src; });   /* 올라간 캐프처 표시는 지움 */
-      saveState();
-      return payload;
+  const ctx = await ghMonthRemote(g, month);
+  const payload = monthPayload(month, ctx.merged);
+  const fullB64 = b64encodeUtf8(JSON.stringify(payload)).length;
+  /* 이 기기에서 같은 크기의 전체 PUT 이 막힌 적이 있으면 곧바로 분할로 갑니다 */
+  const near = FULLPUT_BLOCK && fullB64 >= Math.floor(FULLPUT_BLOCK.size * 0.9);
+  let last = null;
+  if (!(near && fullB64 > FULLPUT_SAFE_B64)){
+    let remote = {sha: ctx.baseSha, json: ctx.merged};
+    for (let attempt = 0; attempt < 2; attempt++){
+      const pl = attempt === 0 ? payload : monthPayload(month, mergePatchMonth(remote && remote.json, ctx.patches));
+      let r = null;
+      try {
+        r = await ghPutFileObj(path, pl, remote && remote.sha,
+          '웹앱에서 ' + month + ' 변경 반영 (' + pl.rows.length + '건)');
+      } catch(e){
+        last = {status:0, message:(e && e.message) || 'Failed to fetch', thrown:e};
+        break;
+      }
+      if (r.ok){
+        rememberMonthKeys(month);
+        S.rows.forEach(x=>{ if (x.month === month && x.src) delete x.src; });   /* 올라간 캡처 표시는 지움 */
+        saveState();
+        if (FULLPUT_BLOCK){ FULLPUT_BLOCK = null; fullPutBlockSave(); }
+        if (ctx.patches.length) patchLogAdd(month + ' 전체 업로드 성공 (base64 ' + fullB64 + ') — 옛 패치는 시각 기준으로 무시됨');
+        return pl;
+      }
+      last = r;
+      if (r.conflict && attempt === 0){                     /* 최신 GET 후 1회 재시도 */
+        const fresh = await ghGetFileObj(path).catch(()=> null);
+        remote = {sha: fresh && fresh.sha, json: fresh && fresh.json};
+        continue;
+      }
+      break;
     }
-    if (r.conflict && attempt === 0){ remote = await ghGetFileObj(path); continue; }   /* 최신 GET 후 1회 재시도 */
-    const err = new Error(r.message || ('HTTP ' + r.status));
-    err.status = r.status; err.readonly = !!r.readonly;
+  }
+  if (last && !putBlocked(last)){
+    const err = new Error(last.message || ('HTTP ' + last.status));
+    err.status = last.status; err.readonly = !!last.readonly;
     throw err;
   }
+  if (last){
+    FULLPUT_BLOCK = {size: fullB64, at: nowIso()}; fullPutBlockSave();
+    patchLogAdd(month + ' 전체 PUT 막힘(' + fullB64 + 'B · ' + (last.message || last.status) + ') → 분할 업로드');
+  }
+  return await pushMonthPatch(g, month, ctx, payload);
+}
+/* 바뀐 행·삭제만 패치 파일로 올립니다 (1개면 `--patch.json`, 크면 `--patch-1.json`…) */
+async function pushMonthPatch(g, month, ctx, payload){
+  /* base 만 기준으로 잡습니다 — 패치는 'base 대비 누적분'이라야 기존 패치 파일을 덮어써도 이전 변경이 사라지지 않습니다.
+     다른 기기의 패치로 받아 둔 행은 payload.rows 에 이미 들어 있어 함께 실립니다. */
+  const rows = monthPatchRows(ctx.baseJson, payload.rows);
+  const deleted = Array.isArray(payload.deleted) ? payload.deleted.slice() : [];
+  const extra = {};
+  if (deleted.length){ extra.deleted = deleted; extra.deletedAt = deletedTimesFor(month); }
+  /* 분류·결제일은 base 에 없는 것만 — 패치를 작게 유지 */
+  const baseCats = new Set((((ctx.baseJson || {}).categories) || []).map(c=> c && c.name));
+  const newCats = (Array.isArray(payload.categories) ? payload.categories : []).filter(c=> c && c.name && !baseCats.has(c.name));
+  if (newCats.length) extra.categories = newCats;
+  const baseDue = (ctx.baseJson && ctx.baseJson.dueDates) || {};
+  const changedDue = {};
+  Object.keys(payload.dueDates || {}).forEach(m=>{
+    if (JSON.stringify(payload.dueDates[m] || {}) !== JSON.stringify(baseDue[m] || {})) changedDue[m] = payload.dueDates[m];
+  });
+  if (Object.keys(changedDue).length) extra.dueDates = changedDue;
+  if (!rows.length && !deleted.length && !newCats.length && !Object.keys(changedDue).length) return payload;   /* 올릴 변경 없음 */
+  const at = nowIso();
+  const chunks = splitPatchChunks(month, rows, extra, at);
+  for (let i = 0; i < chunks.length; i++){
+    const idx = chunks.length === 1 ? 0 : (i + 1);
+    const name = patchName(month, idx);
+    const obj = Object.assign(chunks[i], {chunk: idx || 1, of: chunks.length});
+    const path = patchFilePath(g, month, idx);
+    const msg = '웹앱에서 ' + month + ' 변경 ' + (i + 1) + '/' + chunks.length + ' (' + (obj.rows || []).length + '건)';
+    let r = null;
+    try {
+      r = await ghPutFileObj(path, obj, (ctx.patchShas || {})[name] || null, msg);
+    } catch(e){
+      const err = new Error((e && e.message) || 'Failed to fetch'); err.status = 0; throw err;
+    }
+    if (!r.ok && r.conflict){
+      const f = await ghGetFileObj(path).catch(()=> null);
+      r = await ghPutFileObj(path, obj, f && f.sha, msg);
+    }
+    if (!r.ok){
+      const err = new Error(r.message || ('HTTP ' + r.status));
+      err.status = r.status; err.readonly = !!r.readonly;
+      throw err;
+    }
+  }
+  rememberMonthKeys(month);
+  S.rows.forEach(x=>{ if (x.month === month && x.src) delete x.src; });
+  saveState();
+  patchLogAdd(month + ' 분할 업로드 ' + chunks.length + '개 · 바뀐 행 ' + rows.length + '건' +
+    (deleted.length ? ' · 삭제 ' + deleted.length + '건' : '') + ' · ' +
+    chunks.map(c=> Math.round(b64encodeUtf8(JSON.stringify(c)).length) + 'B').join('+'));
+  return payload;
 }
 function settingsSnapshot(remoteJson){
   const colors = {}, cats = [];
@@ -9463,8 +9774,8 @@ async function fetchSyncSourceRaw(url){
         for (let i = 0; i < todo.length; i++){
           const f = todo[i];
           if (errs[i]){
-            /* 마일리지 파일은 없거나 깨졌도 넘어갑니다 */
-            if (!/^mileage\.json$/i.test(f.name || '')) throw errs[i];
+            /* 마일리지 파일은 없거나 깨졌도 넘어갑니다. 패치 하나가 깨져도 나머지로 동기화합니다 (2026-12-02) */
+            if (!/^mileage\.json$/i.test(f.name || '') && !PATCH_RE.test(f.name || '')) throw errs[i];
             continue;
           }
           got[f.name] = res[i];
@@ -9472,6 +9783,27 @@ async function fetchSyncSourceRaw(url){
           FSYNC_STAT.downloaded++;
         }
         fsyncSave();
+      }
+      /* 분할 패치(YEAR-MM--patch*.json) — base 월 파일에 시각 기준으로 합칩니다 (2026-12-02)
+         · 합친 결과를 base 이름으로 넘겨 뒤쪽 병합·자동 정리가 한 달치 전체로 동작하게 합니다. */
+      const patchNames = files.filter(f=> PATCH_RE.test(f.name)).map(f=> f.name);
+      if (patchNames.length){
+        const byMonth = new Map();
+        patchNames.forEach(n=>{
+          const m = PATCH_RE.exec(n); if (!m) return;
+          if (!byMonth.has(m[1])) byMonth.set(m[1], []);
+          byMonth.get(m[1]).push(n);
+        });
+        byMonth.forEach((names, month)=>{
+          const list = names.map(n=> got[n]).filter(v=> v && typeof v === 'object');
+          if (!list.length) return;
+          const baseName = month + '.json';
+          if (!got[baseName] || typeof got[baseName] !== 'object' || Array.isArray(got[baseName])){
+            if (!files.some(f=> f.name === baseName)) files.push({name: baseName});
+          }
+          got[baseName] = mergePatchMonth(got[baseName], list);
+        });
+        patchNames.forEach(n=>{ delete got[n]; });
       }
       /* 저장소에서 사라진 파일은 캐시에서도 지웁니다 */
       const names = new Set(files.map(f=> f.name));
