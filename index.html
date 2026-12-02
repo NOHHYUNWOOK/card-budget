@@ -2241,6 +2241,67 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .ib-fb code{font-size:10.5px;background:#eef1f6;border-radius:4px;padding:1px 3px}
 .run-chartval .c.ib-gap{color:#6d28d9;font-weight:800}
 
+/* ---------- 현금 탭: 월급 기준 지출계획 패널 (2026-12-02 요청) ----------
+   달 필터와 상관없이 늘 같은 계획을 보여 주고(매달 고정), 항목을 더하고 고치면
+   총합·남은 금액이 바로 다시 계산됩니다. 잠금(기본)이면 조회만 합니다. */
+.pln-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:12px 16px 2px}
+.pln-top .lab{font-size:12.5px;font-weight:800;color:var(--ink2);letter-spacing:-.01em}
+.pln-sal{border:0;background:transparent;padding:1px 3px;border-radius:7px;font-family:inherit;
+  font-size:19px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink);cursor:default}
+.pln-sal.tap{cursor:pointer;text-decoration:underline dotted rgba(17,24,39,.25);text-underline-offset:4px;text-decoration-thickness:1px}
+.pln-sal.tap:hover{background:var(--accent-soft);color:#1d4ed8}
+.pln-sal.none{font-size:13px;font-weight:700;color:var(--muted);text-decoration:none}
+.pln-list{padding:2px 16px 0}
+.pln-row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 2px;border:0;border-bottom:1px solid var(--line2);
+  background:transparent;font-family:inherit;text-align:left;font-size:13.5px;color:var(--ink);min-height:36px}
+.pln-row.tap{cursor:pointer}
+.pln-row.tap:hover{background:#f7f9fd}
+.pln-row .nm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pln-row .nm .t{font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pln-row .nm .m{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pln-row .am{flex:none;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
+.pln-row .am small{font-size:11.5px;font-weight:700;color:var(--ink2);margin-left:1px}
+.pln-empty{padding:16px 2px;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.5}
+.pln-empty b{color:var(--ink2);font-weight:800}
+.pln-total{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:10px 16px 0;padding:11px 0 2px;border-top:1px solid #d7dde8}
+.pln-total .k{font-size:13px;font-weight:800;color:var(--ink)}
+.pln-total .v{font-size:17px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pln-total .v small{font-size:11.5px;font-weight:700;color:var(--ink2);margin-left:1px}
+.pln-left{margin-left:auto;display:flex;align-items:baseline;gap:6px}
+.pln-left .k{font-size:11.5px;font-weight:700;color:var(--muted)}
+.pln-left .v.pos{color:#1d4ed8}
+.pln-left .v.neg{color:#d92d20}
+.pln-left .v.zero{color:var(--ink2)}
+.pln-foot{display:flex;align-items:center;gap:8px;padding:10px 16px 14px}
+.pln-add{border:1px solid #cfe0ff;background:#fff;color:#1d4ed8;border-radius:9px;padding:5px 11px;font-size:12px;font-weight:800;font-family:inherit}
+.pln-add:hover{background:var(--accent-soft)}
+.pln-edit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:9px 10px 10px;margin:4px 0 8px;
+  background:#f1f5ff;border-radius:10px;box-shadow:inset 3px 0 0 var(--accent)}
+.pln-edit .who{font-size:11px;font-weight:800;color:#1d4ed8;flex:none}
+.pln-edit .fld{display:flex;flex-direction:column;gap:2px;flex:1 1 96px;min-width:78px}
+.pln-edit .fld > span{font-size:10px;font-weight:700;color:var(--muted)}
+.pln-edit input{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-family:inherit;
+  font-size:13.5px;font-weight:700;color:var(--ink);background:#fff;outline:none}
+.pln-edit input[data-calc]{text-align:right;font-variant-numeric:tabular-nums}
+.pln-edit input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.pln-edit .btn{padding:6px 10px;font-size:12.5px;border-radius:9px;flex:none}
+.pln-edit .pln-btns{display:flex;align-items:center;gap:6px;flex:none}
+.pln-edit .calc-hint{flex:1 1 100%;font-size:11.5px;font-weight:650;color:var(--muted);line-height:1.3}
+.pln-edit .calc-hint.bad{color:var(--danger);font-weight:700}
+.pln-edit .calc-hint:empty{display:none}
+@media (max-width:560px){
+  .pln-top{padding:10px 16px 2px}
+  .pln-sal{font-size:17px}
+  .pln-row{font-size:13px;min-height:34px}
+  .pln-total .v{font-size:16px}
+  .pln-edit{gap:5px}
+  .pln-edit .fld.nmrow{flex:1 1 100%}
+  .pln-edit .fld.half{flex:1 1 40%}
+  /* 폰에서는 저장·취소·삭제를 한 줄에 꽉 차게 — 입력칸 사이에 끼지 않게 */
+  .pln-edit .pln-btns{flex:1 1 100%;margin-top:2px}
+  .pln-edit .pln-btns .btn{flex:1 1 0;justify-content:center}
+}
+
 </style>
 <script>
 /* 화면 잠금 — 본문이 그려지기 전에 잠금 상태를 먼저 가립다 (2026-11-26, PC까지).
@@ -2520,6 +2581,15 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <span class="hint" id="bankItemsHint"></span>
     </div>
     <div class="sc2" id="bankItems"></div>
+  </section>
+
+  <section class="card cv-bank" id="bankPlanCard">
+    <div class="card-head">
+      <h2>월급 기준 지출계획</h2>
+      <span class="lockslot" data-lock="bankPlan"></span>
+      <span class="hint" id="planHint"></span>
+    </div>
+    <div id="planBody"></div>
   </section>
 
   <section class="card cv-bank" id="bankChartCard">
@@ -5710,11 +5780,12 @@ let SELROWS = new Set();              /* 편집 모드에서 고른 거래 id */
    패널마다 따로 열고 닫습니다(다른 패널의 자물쇠는 그대로).
    카드·현금 상세내역은 잠금/풀림이 기존 편집 모드(EDITMODE·BEDITMODE)와 같은 상태입니다.
    ============================================================ */
-const LOCKS = {limit: false, bankItems: false, settle: false};   /* true = 풀림 (상세내역 2개는 EDITMODE·BEDITMODE 가 맡음) */
+const LOCKS = {limit: false, bankItems: false, bankPlan: false, settle: false};   /* true = 풀림 (상세내역 2개는 EDITMODE·BEDITMODE 가 맡음) */
 const LOCK_META = {
   limit:     {name: '카드별 한도', tip: '카드별 한도 잠금을 풀었습니다 — 한도 칸을 눌러 고치세요'},
   bankItems: {name: '계좌내역',   tip: '계좌내역 잠금을 풀었습니다 — 항목·예산·실행을 누르면 고쳐지고, ⠿로 순서를 바꿉니다'},
   settle:    {name: '정산 Simulation', tip: '정산 예산 잠금을 풀었습니다 — 예산 칸을 눌러 고치세요'},
+  bankPlan:  {name: '월급 지출계획', tip: '월급 지출계획 잠금을 풀었습니다 — 항목을 눌러 고치고, ＋ 항목으로 더하세요'},
   cardDetail:{name: '카드 상세 내역', tip: '상세 내역 잠금을 풀었습니다 — ✎로 날짜·가맹점·금액·비고 수정, ⊘로 결제예정 미반영, ⠿로 순서 바꾸기, 골라서 삭제'},
   bankDetail:{name: '현금 상세 내역', tip: '현금 상세 잠금을 풀었습니다 — 행을 눌러 고치고, 골라서 지우고, ⠿로 순서를 바꿉니다'}
 };
@@ -5748,6 +5819,7 @@ function renderLocks(){
   };
   panelLock('#limitBox', lockOpen('limit'));
   panelLock('#bankItemsCard', lockOpen('bankItems'));
+  panelLock('#bankPlanCard', lockOpen('bankPlan'));
   panelLock('#settleCard', lockOpen('settle'));
   panelLock('#detailCard', lockOpen('cardDetail'));
   panelLock('#bankDetailCard', lockOpen('bankDetail'));
@@ -5762,6 +5834,7 @@ function toggleLock(key){
     /* 잠그면 열려 있던 입력창은 닫습니다 */
     if (key === 'limit') limitEdit = null;
     if (key === 'bankItems'){ scEdit = null; GRIP_S = null; }
+    if (key === 'bankPlan') planEdit = null;
     if (key === 'settle') settleEdit = null;
   }
   renderAll();
@@ -8974,6 +9047,9 @@ function settingsSnapshot(remoteJson){
   if (IB_UI.goalAt && IB_UI.goalKg > 0){ snap.inbodyGoal = +IB_UI.goalKg; snap.inbodyGoalAt = IB_UI.goalAt; }
   else if (IB_UI.goalAt){ snap.inbodyGoal = null; snap.inbodyGoalAt = IB_UI.goalAt; }   /* 초기화도 기기끼리 맞춥니다 */
   else if (remoteJson && remoteJson.inbodyGoalAt){ snap.inbodyGoal = remoteJson.inbodyGoal; snap.inbodyGoalAt = String(remoteJson.inbodyGoalAt); }
+  /* 월급 기준 지출계획 — 이 기기에서 넣거나 고친 기록이 있으면 그대로 올리고, 없으면 원격 값을 보존합니다 (2026-12-02) */
+  if (SALARY_PLAN.updatedAt){ snap.salaryPlan = planStoreObj(); snap.salaryPlanAt = SALARY_PLAN.updatedAt; }
+  else if (remoteJson && remoteJson.salaryPlanAt){ snap.salaryPlan = remoteJson.salaryPlan; snap.salaryPlanAt = String(remoteJson.salaryPlanAt); }
   /* 화면 잠금 — 이 기기에 설정 기록이 있거나 켜 둔 잠금(PIN 해시)이 있으면 싣고, 없으면 원격 값을 그대로 보존합니다 (2026-11-26) */
   if (LOCK.updatedAt || (LOCK.on && LOCK.hash)){
     if (LOCK.on && LOCK.hash && !LOCK.updatedAt) LOCK.updatedAt = LOCK.pinAt || nowIso();  /* 구버전 잠금 시각 보정 */
@@ -9166,6 +9242,11 @@ function applyRemoteSettings(p){
         ibSaveUi(); changed++;
       }
     }
+  }
+  /* 월급 기준 지출계획 — 더 나중에 바꾼 쪽(salaryPlanAt)을 따릅니다 (2026-12-02) */
+  if (p.salaryPlanAt){
+    const rPlanAt = Date.parse(p.salaryPlanAt) || 0, lPlanAt = Date.parse(SALARY_PLAN.updatedAt) || 0;
+    if (rPlanAt > lPlanAt && planApplyRemote(p.salaryPlan, String(p.salaryPlanAt))) changed++;
   }
   OUTBOX.settingsAt = p.updatedAt;
   saveOutbox(); saveState();
@@ -10921,7 +11002,7 @@ document.addEventListener('input', ev=>{
 /* 수식 미리보기 — 입력란과 같은 폼 안의 .calc-hint 에 = 결과를 보여줍니다 */
 function refreshCalcHint(inp){
   if (!inp) return;
-  const box = inp.closest('.bedit-grid, .sc-edit, .bsq-edit, .rowedit-box, .bedit, .lim-form, .caprow');
+  const box = inp.closest('.bedit-grid, .sc-edit, .bsq-edit, .rowedit-box, .bedit, .lim-form, .caprow, .pln-edit');
   const hint = box && box.querySelector('.calc-hint');
   if (!hint) return;
   const raw = String(inp.value || '').trim();
@@ -11862,7 +11943,7 @@ function bankItemMemo(month, account, item){
 const JUMP_SETS = {
   card: [['summaryCard', '요약'], ['mileCard', '마일리지'], ['annualCard', '연간'], ['trendCard', '일자별'],
          ['cardChartCard', '카드사/분류'], ['detailCard', '내역']],
-  bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
+  bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankPlanCard', '지출계획'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
   settle: [['settleSummary', '요약'], ['settleCard', '정산표'], ['settleAnnualCard', '연간'], ['settleCatCard', '분류']],
   stock: [['stkPaneSummary', '요약'], ['stkPaneMy', '내 계좌'], ['stkPaneParent', '부모님'], ['stkPaneIdx', '지수/관심']],
   /* 러닝 탭 패널 바로가기 — 상단 제목줄(스크롤해도 위에 붙는 줄)에서 각 패널로 (2026-11-30 요청) */
@@ -11906,7 +11987,7 @@ function setView(v, quiet){
   /* 다른 탭으로 넘어갈 때는 그 탭의 편집 모드를 끝냅니다(엉뚱한 표가 편집 상태로 남지 않게) */
   if (v !== 'card' && EDITMODE){ EDITMODE = false; SELROWS.clear(); rowEdit = null; }
   if (v !== 'bank' && BEDITMODE){ BEDITMODE = false; BSEL.clear(); bRowEdit = null; bankCancelGrip(); }
-  if (v !== 'bank'){ scEdit = null; bRowEdit = null; }
+  if (v !== 'bank'){ scEdit = null; bRowEdit = null; planEdit = null; }
   document.body.classList.toggle('editmode', EDITMODE || BEDITMODE);
   renderJumpNav();
   renderAll();
@@ -11977,6 +12058,7 @@ function renderBank(){
   try { if (!bankYearMode()) bankEnsureInterest(bankCurrentMonth()); } catch(e){}
   renderBankSummary();
   renderBankItems();
+  renderBankPlan();     /* 월급 기준 지출계획 (2026-12-02) — 달과 상관없이 늘 같은 계획 */
   renderBankCharts();
   renderBankDetail();
   renderScSelSum();
@@ -12052,6 +12134,275 @@ function renderBankCharts(){
   const hint = $('#bankChartHint');
   if (hint) hint.textContent = (bankYearMode() ? multiSelLabel() : monthLabel(bankCurrentMonth())) + ' · 실행 기준';
 }
+/* ============================================================
+   현금 탭 — 월급 기준 지출계획 (2026-12-02 사용자 요청)
+   · 항목(이름·금액·비고)을 추가·수정·삭제하고, 총합과 남은 금액을 바로 계산합니다.
+   · 달 필터와 상관없이 늘 같은 계획을 보여 줍니다(매달 고정) — 한 번 넣으면 모든 달에 그대로.
+   · 금액 칸은 다른 탭과 같이 '=값+' 로 채워서 열리고, =100+100 같은 수식도 계산합니다.
+   · 이 브라우저(localStorage)에 저장하고, settings.json 의 salaryPlan·salaryPlanAt 로
+     3기기와 맞춥니다(더 나중에 바꾼 쪽이 이깁니다).
+   ============================================================ */
+const PLAN_KEY = LS_KEY + '.salaryplan';
+let SALARY_PLAN = {items: [], salary: null, salaryFm: '', updatedAt: ''};
+let planEdit = null;            /* null · {id:'new'} · {id:'salary'} · {id:항목 id} */
+function planNewId(){ return 'p' + Math.random().toString(36).slice(2, 7) + Date.now().toString(36).slice(-3); }
+function planNormItem(x){
+  if (!x || typeof x !== 'object') return null;
+  const name = String(x.name == null ? '' : x.name).replace(/\s+/g, ' ').trim().slice(0, 24);
+  if (!name) return null;
+  const amount = Math.max(0, Math.min(1e12, Math.round(+x.amount || 0)));
+  const memo = String(x.memo == null ? '' : x.memo).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const fm = isFormulaText(x.fm) ? formulaText(x.fm) : '';
+  return {id: String(x.id || planNewId()), name: name, amount: amount, memo: memo, fm: fm};
+}
+/* 같은 id 가 둘 이상이면 뒤엣것을 새 id 로 — 화면에서 두 줄이 같이 열리지 않게 */
+function planUniqueIds(items){
+  const seen = {};
+  items.forEach(x=>{ if (!x.id || seen[x.id]) x.id = planNewId(); seen[x.id] = 1; });
+  return items;
+}
+function planSalaryOf(v){
+  if (v == null || v === '' || !isFinite(+v)) return null;
+  return Math.max(0, Math.min(1e12, Math.round(+v)));
+}
+function planLoad(){
+  try {
+    const raw = localStorage.getItem(PLAN_KEY);
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return;
+    SALARY_PLAN = {
+      items: planUniqueIds((Array.isArray(p.items) ? p.items : []).map(planNormItem).filter(Boolean)),
+      salary: planSalaryOf(p.salary),
+      salaryFm: isFormulaText(p.salaryFm) ? formulaText(p.salaryFm) : '',
+      updatedAt: String(p.updatedAt || '')
+    };
+  } catch(e){}
+}
+function planStoreObj(){
+  const o = {v: 1, items: SALARY_PLAN.items.map(x=>{
+    const it = {id: x.id, name: x.name, amount: Math.round(+x.amount || 0)};
+    if (x.memo) it.memo = x.memo;
+    if (x.fm) it.fm = x.fm;
+    return it;
+  })};
+  if (SALARY_PLAN.salary != null){
+    o.salary = Math.round(SALARY_PLAN.salary);
+    if (SALARY_PLAN.salaryFm) o.salaryFm = SALARY_PLAN.salaryFm;
+  }
+  if (SALARY_PLAN.updatedAt) o.updatedAt = SALARY_PLAN.updatedAt;
+  return o;
+}
+function planStore(){ try { localStorage.setItem(PLAN_KEY, JSON.stringify(planStoreObj())); } catch(e){} }
+/* 이 기기에서 고친 것을 저장하고 settings.json 으로도 올립니다 */
+function planTouch(label){
+  SALARY_PLAN.updatedAt = nowIso();
+  planStore();
+  try { markSettingsDirty(label || '월급 지출계획'); } catch(e){}
+}
+/* 다른 기기의 settings.json(salaryPlan)을 이 기기에 그대로
+   · 올릴 때(planTouch) updatedAt 을 새로 쓰지 않습니다 — 맞춘 기록이 그대로 남아야 서로 되돌리지 않습니다 */
+function planApplyRemote(obj, at){
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  SALARY_PLAN = {
+    items: planUniqueIds((Array.isArray(obj.items) ? obj.items : []).map(planNormItem).filter(Boolean)),
+    salary: planSalaryOf(obj.salary),
+    salaryFm: isFormulaText(obj.salaryFm) ? formulaText(obj.salaryFm) : '',
+    updatedAt: String(at || obj.updatedAt || '')
+  };
+  planStore();
+  return true;
+}
+function planTotal(){ return SALARY_PLAN.items.reduce((s, x)=> s + (+x.amount || 0), 0); }
+function planRowHtml(it, unlocked){
+  const tip = it.name + (it.memo ? ' · ' + it.memo : '') + ' · ' + won(it.amount) + (it.fm ? ' (' + it.fm + ')' : '');
+  const inner = '<span class="nm"><span class="t">' + esc(it.name) + '</span>' +
+      (it.memo ? '<span class="m">' + esc(it.memo) + '</span>' : '') + '</span>' +
+    '<span class="am">' + fmt(it.amount) + '<small>원</small></span>';
+  if (unlocked){
+    return '<button type="button" class="pln-row tap" data-planrow="' + esc(it.id) + '" title="' + esc(tip + ' — 눌러서 고치기') + '">' + inner + '</button>';
+  }
+  return '<div class="pln-row" title="' + esc(tip) + '">' + inner + '</div>';
+}
+function planItemEditHtml(it){
+  const isNew = !it;
+  const amt = it ? (+it.amount || 0) : 0;
+  const shown = it ? (it.fm || amtPrefillText(amt)) : '';
+  return '<div class="pln-edit">' +
+    '<span class="who">' + (isNew ? '＋ 새 항목' : '항목 수정') + '</span>' +
+    '<label class="fld nmrow"><span>항목</span><input id="plnName" type="text" maxlength="24" autocomplete="off" value="' + esc(it ? it.name : '') + '" placeholder="예: 생활비" aria-label="항목 이름"></label>' +
+    '<label class="fld half"><span>금액(원)</span><input id="plnAmt" type="text" inputmode="decimal" data-calc="1" autocomplete="off" value="' + esc(shown ? amtPrefillText(shown) : '') + '" placeholder="=200000+100000" aria-label="금액"></label>' +
+    '<label class="fld half"><span>비고 (선택)</span><input id="plnMemo" type="text" maxlength="40" autocomplete="off" value="' + esc(it ? it.memo : '') + '" placeholder="예: 고정" aria-label="비고"></label>' +
+    '<span class="calc-hint" id="plnCalc"></span>' +
+    '<span class="pln-btns"><button type="button" class="btn primary" data-plnsave="1">' + (isNew ? '추가' : '저장') + '</button>' +
+    '<button type="button" class="btn ghost" data-plncancel="1">취소</button>' +
+    (isNew ? '' : '<button type="button" class="btn danger" data-plndelete="1">삭제</button>') + '</span>' +
+  '</div>';
+}
+function planSalaryEditHtml(sal){
+  const shown = sal != null ? amtPrefillText(SALARY_PLAN.salaryFm || sal) : '';
+  return '<div class="pln-edit">' +
+    '<span class="who">월급</span>' +
+    '<label class="fld half"><span>금액(원)</span><input id="plnSal" type="text" inputmode="decimal" data-calc="1" autocomplete="off" value="' + esc(shown) + '" placeholder="=3000000" aria-label="월급"></label>' +
+    '<span class="calc-hint" id="plnCalc"></span>' +
+    '<span class="pln-btns"><button type="button" class="btn primary" data-plnsalsave="1">저장</button>' +
+    '<button type="button" class="btn ghost" data-plncancel="1">취소</button>' +
+    (sal != null ? '<button type="button" class="btn ghost" data-plnsalclear="1">지우기</button>' : '') + '</span>' +
+  '</div>';
+}
+function renderBankPlan(){
+  const body = $('#planBody'); if (!body) return;
+  const unlocked = lockOpen('bankPlan');
+  const items = SALARY_PLAN.items;
+  const total = planTotal();
+  const sal = SALARY_PLAN.salary;
+  const hint = $('#planHint');
+  if (hint) hint.textContent = '매달 고정 · ' + (items.length ? '항목 ' + fmt(items.length) + '개' : '아직 비어 있음');
+  let html = '<div class="pln-top"><span class="lab">월급</span>';
+  if (unlocked){
+    html += '<button type="button" class="pln-sal tap' + (sal == null ? ' none' : '') + '" data-plnsalopen="1" title="눌러서 월급 고치기">' +
+      (sal != null ? won(sal) : '＋ 입력') + '</button>';
+  } else {
+    html += '<span class="pln-sal' + (sal == null ? ' none' : '') + '">' + (sal != null ? won(sal) : '미입력') + '</span>';
+  }
+  html += '</div>';
+  if (planEdit && planEdit.id === 'salary') html += planSalaryEditHtml(sal);
+  const editingNew = !!(planEdit && planEdit.id === 'new');
+  html += '<div class="pln-list">';
+  if (!items.length && !editingNew){
+    html += '<div class="pln-empty">아직 넣은 항목이 없습니다' + (unlocked ? ' — <b>＋ 항목</b>을 눌러 추가하세요' : '') + '</div>';
+  }
+  items.forEach(it=>{
+    html += planRowHtml(it, unlocked);
+    if (planEdit && planEdit.id === it.id) html += planItemEditHtml(it);
+  });
+  if (editingNew) html += planItemEditHtml(null);
+  html += '</div>';
+  const left = (sal != null) ? sal - total : null;
+  html += '<div class="pln-total"><span class="k">총합</span>' +
+    '<b class="v">' + fmt(total) + '<small>원</small></b>' +
+    (left == null ? '' :
+      '<span class="pln-left"><span class="k">남은 금액</span>' +
+      '<b class="v ' + (left < 0 ? 'neg' : (left > 0 ? 'pos' : 'zero')) + '">' +
+      (left < 0 ? '−' : '') + fmt(Math.abs(left)) + '<small>원</small></b></span>') +
+    '</div>';
+  if (unlocked) html += '<div class="pln-foot"><button type="button" class="pln-add" data-plnadd="1">＋ 항목</button></div>';
+  body.innerHTML = html;
+}
+function planFocus(id){
+  setTimeout(()=>{
+    const i = document.getElementById(id); if (!i) return;
+    try { i.focus(); const n = String(i.value || '').length; i.setSelectionRange(n, n); } catch(e){}
+  }, 30);
+}
+function planSaveItem(){
+  if (!planEdit || planEdit.id === 'salary') return;
+  const isNew = planEdit.id === 'new';
+  const elN = $('#plnName'), elA = $('#plnAmt'), elM = $('#plnMemo');
+  const name = String(elN ? elN.value : '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  if (!name){ toast('항목 이름을 넣어주세요'); if (elN) elN.focus(); return; }
+  if (SALARY_PLAN.items.some(x=> x.name === name && x.id !== (isNew ? '' : planEdit.id))){
+    toast('이미 같은 이름의 항목이 있습니다'); if (elN) elN.focus(); return;
+  }
+  const raw = String(elA ? elA.value : '').trim();
+  if (!raw){ toast('금액을 넣어주세요'); if (elA) elA.focus(); return; }
+  const c = calcAmount(raw);
+  if (!c.ok){ toast('금액: ' + c.error); if (elA) elA.focus(); return; }
+  if (c.value < 0){ toast('금액은 0원 이상이어야 합니다'); if (elA) elA.focus(); return; }
+  const amount = Math.round(c.value);
+  const fm = isFormulaText(raw) ? formulaText(raw) : '';
+  const memo = String(elM ? elM.value : '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (isNew){
+    SALARY_PLAN.items.push({id: planNewId(), name: name, amount: amount, memo: memo, fm: fm});
+  } else {
+    const it = SALARY_PLAN.items.find(x=> x.id === planEdit.id);
+    if (!it){ planEdit = null; renderBankPlan(); return; }
+    it.name = name; it.amount = amount; it.memo = memo; it.fm = fm;
+  }
+  planEdit = null;
+  planTouch((isNew ? '지출계획 ' + name + ' 추가' : '지출계획 ' + name + ' 수정'));
+  renderBankPlan();
+  toast(name + ' ' + (isNew ? '항목을 더했습니다' : '항목을 고쳤습니다') + ' · 총합 ' + won(planTotal()));
+}
+function planDeleteItem(id){
+  const it = SALARY_PLAN.items.find(x=> x.id === id);
+  if (!it) return;
+  askConfirm('지출계획에서 "' + it.name + '"을(를) 지울까요?',
+    won(it.amount) + ' 항목이 계획에서 빠지고, 다른 기기에서도 사라집니다.\n현금 내역과 계좌 잔액은 그대로입니다.',
+    '삭제', ()=>{
+      SALARY_PLAN.items = SALARY_PLAN.items.filter(x=> x.id !== id);
+      planEdit = null;
+      planTouch('지출계획 ' + it.name + ' 삭제');
+      renderBankPlan();
+      toast(it.name + ' 항목을 지웠습니다 · 총합 ' + won(planTotal()));
+    });
+}
+function planSaveSalary(){
+  const el = $('#plnSal');
+  const raw = String(el ? el.value : '').trim();
+  if (!raw){ planClearSalary(); return; }
+  const c = calcAmount(raw);
+  if (!c.ok){ toast('월급: ' + c.error); if (el) el.focus(); return; }
+  if (c.value < 0){ toast('월급은 0원 이상이어야 합니다'); if (el) el.focus(); return; }
+  SALARY_PLAN.salary = Math.round(c.value);
+  SALARY_PLAN.salaryFm = isFormulaText(raw) ? formulaText(raw) : '';
+  planEdit = null;
+  planTouch('월급');
+  renderBankPlan();
+  toast('월급 ' + won(SALARY_PLAN.salary) + (SALARY_PLAN.salaryFm ? ' · ' + SALARY_PLAN.salaryFm : ''));
+}
+function planClearSalary(){
+  const had = SALARY_PLAN.salary != null;
+  SALARY_PLAN.salary = null; SALARY_PLAN.salaryFm = '';
+  planEdit = null;
+  if (had) planTouch('월급 지우기');
+  renderBankPlan();
+  if (had) toast('월급을 지웠습니다 — 총합만 보입니다');
+}
+function planBind(){
+  const card = $('#bankPlanCard'); if (!card) return;
+  card.addEventListener('click', ev=>{
+    const t = ev.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-plnadd]')){
+      if (!lockOpen('bankPlan')) return;
+      planEdit = {id: 'new'}; renderBankPlan(); planFocus('plnName'); return;
+    }
+    if (t.closest('[data-plnsalopen]')){
+      if (!lockOpen('bankPlan')) return;
+      planEdit = {id: 'salary'}; renderBankPlan(); planFocus('plnSal'); return;
+    }
+    if (t.closest('[data-plnsave]')){ planSaveItem(); return; }
+    if (t.closest('[data-plnsalsave]')){ planSaveSalary(); return; }
+    if (t.closest('[data-plnsalclear]')){ planClearSalary(); return; }
+    if (t.closest('[data-plncancel]')){ planEdit = null; renderBankPlan(); return; }
+    if (t.closest('[data-plndelete]')){
+      if (planEdit && planEdit.id && planEdit.id !== 'new' && planEdit.id !== 'salary') planDeleteItem(planEdit.id);
+      return;
+    }
+    const row = t.closest('[data-planrow]');
+    if (row){
+      if (!lockOpen('bankPlan')){ toast('월급 지출계획이 잠겨 있습니다 — 제목 옆 자물쇠를 열어 주세요'); return; }
+      planEdit = {id: row.dataset.planrow};
+      renderBankPlan();
+      planFocus('plnName');
+    }
+  });
+  card.addEventListener('input', ev=>{
+    if (ev.target && ev.target.dataset && ev.target.dataset.calc) refreshCalcHint(ev.target);
+  });
+  card.addEventListener('keydown', ev=>{
+    if (!ev.target || !ev.target.closest || !ev.target.closest('.pln-edit')) return;
+    if (ev.key === 'Enter'){
+      ev.preventDefault(); ev.stopPropagation();
+      if (ev.target.id === 'plnSal') planSaveSalary(); else planSaveItem();
+    } else if (ev.key === 'Escape'){
+      ev.preventDefault(); ev.stopPropagation();
+      planEdit = null; renderBankPlan();
+    }
+  });
+}
+
 /* ---------- 정산 요약 금액 칸 다중 선택 (2026-11-25 요청) ----------
    PC: Ctrl(⌘) + 클릭 · 모바일: 금액 칸을 400ms 꾹 누르기.
    한 칸이라도 골라 두면 그다음부터는 가볍게 눌러도 선택/해제가 됩니다. 잠금 상태에서도 합계는 볼 수 있습니다. */
@@ -17534,6 +17885,7 @@ function ibBind(){
   loadState();
   loadLimits();
   cardCfgLoad();   /* 카드 목록·색·혜택 설정 (2026-11-27) */
+  planLoad();      /* 💼 월급 기준 지출계획 — 달과 상관없이 늘 같은 계획 (2026-12-02) */
   loadLimitFormula();
   mileageLoad();
   loadAiConfig();
@@ -17561,6 +17913,7 @@ function ibBind(){
   stkBind();                       /* 📈 주식 탭 — 소메뉴·설정 창·기간 버튼 (2026-11-27) */
   runBind();                       /* 🏃 러닝 탭 — 기간·지표·달력 (2026-11-29) */
   ibBind();                        /* 🏋️ 인바디 패널 — 항목 버튼·기타 칩 (2026-11-30) */
+  planBind();                      /* 💼 월급 기준 지출계획 — 항목 추가·수정·삭제 (2026-12-02) */
   stkTimerSet();
   if (STK.accounts.length || ((STK.watchlist || {}).kr || []).length){
     setTimeout(()=>{ stkRefreshQuotes(); }, 900);
