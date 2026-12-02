@@ -433,6 +433,30 @@ button.lim-item:active{transform:scale(.99)}
 .table-card.nopin .dtl-fix{position:static}
 .table-card.nopin .dtl-fix.stuck{box-shadow:none}
 .table-card.nopin thead th{position:static;top:auto}
+/* ---------- 상세 내역 카드사 빠른 필터 (2026-12-02) ----------
+   제목 아래 '2026년 12월' 줄 오른쪽에 삼성·우리·국민·현대 네 버튼을 둡니다.
+   .dtl-fix 안에 있으므로 표를 스크롤해도 상단 바 아래에 계속 붙어 있습니다. */
+.dtl-quick{display:flex;align-items:center;gap:8px;padding:0 16px 9px;min-width:0}
+.dtl-quick[hidden]{display:none}
+.dtl-quick .dqp{font-size:11.5px;font-weight:650;color:var(--muted);white-space:nowrap;flex:none;
+  letter-spacing:-.01em;max-width:42%;overflow:hidden;text-overflow:ellipsis}
+.qcards{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;
+  scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch}
+.qcards::-webkit-scrollbar{display:none}
+.qcards .qc{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;flex:none;
+  border:1px solid #e2e7f0;border-radius:999px;background:#fff;color:#5b6472;
+  font:inherit;font-size:11.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.qcards .qc .dot{width:6px;height:6px;border-radius:50%;background:var(--qcc,#8b93a1);flex:none}
+.qcards .qc:hover{border-color:#c9d3e2;background:#f8fafd}
+.qcards .qc:active{transform:scale(.97)}
+.qcards .qc.on{background:var(--qcb,#eef2f8);border-color:var(--qcc,#94a3b8);color:var(--qcc,#334155)}
+@media (max-width:639px){
+  .dtl-quick{padding:0 12px 8px;gap:6px}
+  .dtl-quick .dqp{font-size:11px;max-width:40%}
+  .qcards{gap:4px}
+  .qcards .qc{height:23px;padding:0 8px;font-size:11px}
+}
 /* ---------- detail panel filters (카드사 버튼 · 분류 칩: 이름만) ---------- */
 .detail-search{padding:10px 16px 9px}
 .detail-search .searchwrap{flex:none;min-width:0}
@@ -2515,6 +2539,11 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
         <button class="btn" id="btnRowAdd" style="padding:5px 10px;font-size:12.5px" title="카드 내역을 직접 입력 (금액은 5000+1800 수식도 됩니다)">＋ 직접 추가</button>
       </div>
     </div>
+    <!-- 카드사 빠른 필터 — '2026년 12월' 옆 네 버튼. .dtl-fix 안에 있어 스크롤해도 위에 붙습니다 (2026-12-02) -->
+    <div class="dtl-quick" id="dtlQuickRow">
+      <span class="dqp" id="dtlQuickPeriod"></span>
+      <div class="qcards" id="cardQuick" role="group" aria-label="카드사 빠른 필터 — 누르면 그 카드사만, 다시 누르면 전체"></div>
+    </div>
     <div class="dtl-fold" id="cardFilterBox">
     <div class="detail-search">
       <div class="searchwrap">
@@ -3695,6 +3724,37 @@ function summarize(rows){
    ============================================================ */
 /* 카드사 칩 — 위 필터 카드와 상세 내역 패널이 같은 F.cards 상태를 씁니다.
    상세 내역 패널(ordered=true)은 건수 숫자 없이 이름만, 늘 같은 순서로 보여 줍니다. */
+/* 카드사 빠른 필터 — 상세 내역 제목 아래 네 버튼 (2026-12-02 사용자 요청).
+   위 카드사 칩과 같은 F.cards 를 쓰므로 어느 쪽을 눌러도 서로 맞춰집니다. */
+const QUICK_CARDS = [['삼성카드','삼성'],['우리카드','우리'],['KB국민카드','국민'],['현대카드','현대']];
+/* 카드 색을 흰색과 섞어 옅은 배경색을 만듭니다 (카드 설정에서 색을 바꿔도 따라감) */
+function tintMix(hex, ratio){
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return '#f1f4f9';
+  const n = parseInt(m[1], 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v=> Math.round(v + (255 - v) * ratio));
+  return '#' + ch.map(v=> v.toString(16).padStart(2, '0')).join('');
+}
+function cardQuickHtml(){
+  return QUICK_CARDS.map(([card, label])=>{
+    const on = F.cards.indexOf(card) >= 0;
+    const c = cardColor(card);
+    return '<button type="button" class="qc' + (on ? ' on' : '') + '" data-qcard="' + esc(card) + '"' +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
+      ' style="--qcc:' + c + ';--qcb:' + tintMix(c, 0.88) + '"' +
+      ' title="' + esc(card) + ' 내역만 보기 — 다시 누르면 전체">' +
+      '<span class="dot" aria-hidden="true"></span>' + esc(label) + '</button>';
+  }).join('');
+}
+function renderCardQuick(){
+  const row = $('#dtlQuickRow'); if (!row) return;
+  const box = $('#cardQuick'), per = $('#dtlQuickPeriod');
+  const has = S.rows.length > 0;
+  row.hidden = !has;
+  if (!has){ if (box) box.innerHTML = ''; if (per) per.textContent = ''; return; }
+  if (per) per.textContent = periodLabel(F.month);
+  if (box) box.innerHTML = cardQuickHtml();
+}
 function cardChipsHtml(withCount, ordered){
   const cards = Array.from(new Set(availableCards().concat(cardsIn(S.rows))));
   if (!cards.length) return '';
@@ -3863,6 +3923,7 @@ function renderFilters(){
   if (detailCats) detailCats.innerHTML = catChipsDetailHtml();
   const detailHl = $('#cardHlChips');
   if (detailHl) detailHl.innerHTML = hlChipsHtml('card');
+  renderCardQuick();
   const detailBox = $('#detailFilters');
   if (detailBox) detailBox.classList.toggle('hidden', !S.rows.length);
   const detailSearch = document.querySelector('.detail-search');
@@ -5752,7 +5813,6 @@ function renderTable(rows, sum){
   const more = sorted.length - view.length;
   const fbits = [];
   if (EDITMODE) fbits.push('⠿ 끌어서 순서 변경');
-  if (F.month !== 'all') fbits.push(periodLabel(F.month));
   if (F.cards.length) fbits.push('카드 ' + F.cards.map(shortCard).join('·'));
   if (F.categories.length) fbits.push('분류 ' + F.categories.join('·'));
   if (F.date) fbits.push(dMD(F.date));
@@ -7286,6 +7346,15 @@ function applyCardChip(c){
 $('#cardChipsDetail') && $('#cardChipsDetail').addEventListener('click', ev=>{
   const b = ev.target.closest('[data-card]'); if(!b) return;
   applyCardChip(b.dataset.card);
+});
+/* 카드사 빠른 필터 — 누르면 그 카드사만, 이미 그 카드사만 보고 있으면 다시 눌러 전체로 (2026-12-02) */
+$('#cardQuick') && $('#cardQuick').addEventListener('click', ev=>{
+  const b = ev.target.closest('[data-qcard]'); if (!b) return;
+  const c = b.dataset.qcard;
+  const only = (F.cards.length === 1 && F.cards[0] === c);
+  F.cards = only ? [] : [c];
+  S.ui.limit = 20;
+  renderAll();
 });
 $('#catChips') && $('#catChips').addEventListener('click', ev=>{
   if (ev.target.closest('[data-addcat]')){ openModal('cat'); return; }
