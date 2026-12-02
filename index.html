@@ -9047,8 +9047,12 @@ function settingsSnapshot(remoteJson){
   if (IB_UI.goalAt && IB_UI.goalKg > 0){ snap.inbodyGoal = +IB_UI.goalKg; snap.inbodyGoalAt = IB_UI.goalAt; }
   else if (IB_UI.goalAt){ snap.inbodyGoal = null; snap.inbodyGoalAt = IB_UI.goalAt; }   /* 초기화도 기기끼리 맞춥니다 */
   else if (remoteJson && remoteJson.inbodyGoalAt){ snap.inbodyGoal = remoteJson.inbodyGoal; snap.inbodyGoalAt = String(remoteJson.inbodyGoalAt); }
-  /* 월급 기준 지출계획 — 이 기기에서 넣거나 고친 기록이 있으면 그대로 올리고, 없으면 원격 값을 보존합니다 (2026-12-02) */
-  if (SALARY_PLAN.updatedAt){ snap.salaryPlan = planStoreObj(); snap.salaryPlanAt = SALARY_PLAN.updatedAt; }
+  /* 월급 기준 지출계획 — 이 기기에서 넣거나 고친 기록이 있으면 그대로 올리고, 없으면 원격 값을 보존합니다 (2026-12-02)
+     · 다른 기기가 계획을 더 나중에 바꿈었으면 그 값을 그대로 실어 올립니다 — 이 기기의 다른 설정을 올리다
+       다른 기기의 새 계획을 옛 계획으로 되돌리지 않게 */
+  const planAt = Date.parse(SALARY_PLAN.updatedAt) || 0;
+  const remotePlanAt = remoteJson && remoteJson.salaryPlanAt ? (Date.parse(remoteJson.salaryPlanAt) || 0) : 0;
+  if (SALARY_PLAN.updatedAt && planAt >= remotePlanAt){ snap.salaryPlan = planStoreObj(); snap.salaryPlanAt = SALARY_PLAN.updatedAt; }
   else if (remoteJson && remoteJson.salaryPlanAt){ snap.salaryPlan = remoteJson.salaryPlan; snap.salaryPlanAt = String(remoteJson.salaryPlanAt); }
   /* 화면 잠금 — 이 기기에 설정 기록이 있거나 켜 둔 잠금(PIN 해시)이 있으면 싣고, 없으면 원격 값을 그대로 보존합니다 (2026-11-26) */
   if (LOCK.updatedAt || (LOCK.on && LOCK.hash)){
