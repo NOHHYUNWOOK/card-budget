@@ -5813,7 +5813,9 @@ function renderTable(rows, sum){
   const more = sorted.length - view.length;
   const fbits = [];
   if (EDITMODE) fbits.push('⠿ 끌어서 순서 변경');
-  if (F.cards.length) fbits.push('카드 ' + F.cards.map(shortCard).join('·'));
+  /* 카드사 한 곳만 골랐고 그게 바로 위 빠른 필터 버튼이면 거기서 보이니 힌트에는 안 적습니다 (2026-12-02) */
+  const quickOne = F.cards.length === 1 && QUICK_CARDS.some(q=> q[0] === F.cards[0]);
+  if (F.cards.length && !quickOne) fbits.push('카드 ' + F.cards.map(shortCard).join('·'));
   if (F.categories.length) fbits.push('분류 ' + F.categories.join('·'));
   if (F.date) fbits.push(dMD(F.date));
   if (F.q) fbits.push('검색 ' + F.q);
