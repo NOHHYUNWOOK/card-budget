@@ -9096,6 +9096,9 @@ function mergePatchMonth(base, patches){
   const due = Object.assign({}, out.dueDates || {});
   const dels = new Map();                 /* rowKey → 삭제 시각(ms) */
   const idIdx = new Map();
+  /* base 가 이미 지운 줄은 더 새 패치가 다시 넣지 않는 한 되살리지 않습니다 (2026-12-02) */
+  const baseDel = new Set((Array.isArray(out.deleted) ? out.deleted : []).map(k=> String(k)));
+  const baseAt = Date.parse(out.updatedAt || '') || 0;
   out.rows.forEach((r, i)=>{ if (r && r.id) idIdx.set(String(r.id), i); });
   (Array.isArray(patches) ? patches : []).forEach(p=>{
     if (!p || typeof p !== 'object') return;
@@ -9119,7 +9122,8 @@ function mergePatchMonth(base, patches){
       if (i >= 0){
         out.rows[i] = mergeStoredRow(out.rows[i], raw);
         if (raw.id) idIdx.set(String(raw.id), i);
-      } else if (!(dels.has(k) && dels.get(k) >= rowStampMs(raw))){
+      } else if (!(dels.has(k) && dels.get(k) >= rowStampMs(raw)) &&
+                 !(baseDel.has(k) && at <= baseAt)){
         out.rows.push(Object.assign({}, raw));
         if (raw.id) idIdx.set(String(raw.id), out.rows.length - 1);
       }
@@ -9247,6 +9251,24 @@ function putBlocked(r){
   if (r.status === 0 || r.status === 413) return true;
   return /Failed to fetch|NetworkError|Load failed|network error|timed? ?out/i.test(String(r.message || ''));
 }
+/* 전체 업로드가 성공하면 그 달의 옛 패치 파일을 지웁니다 — 안 지우면 옛 패치가 지운 줄을 되살릴 수 있습니다.
+   실패해도 올리기 자체는 성공이므로 조용히 넘어갑니다 (읽을 때 시각 기준으로 한 번 더 막습니다). */
+async function ghDeletePatchFiles(g, month, shas){
+  const names = Object.keys(shas || {});
+  if (!names.length) return;
+  let gone = 0;
+  for (const nm of names){
+    try {
+      const res = await fetch(ghFileUrl(g, (g.dir ? g.dir + '/' : '') + nm), {
+        method:'DELETE', cache:'no-store',
+        headers: Object.assign(ghHeaders(), {'Content-Type':'application/json'}),
+        body: JSON.stringify({message:'전체 업로드에 반영된 분할 패치 정리 (' + month + ')', sha: shas[nm]})
+      });
+      if (res.ok) gone++;
+    } catch(e){}
+  }
+  if (gone) patchLogAdd(month + ' 전체 업로드 성공 → 옛 패치 ' + gone + '개 정리');
+}
 async function pushMonth(month){
   const g = ghParse(); if (!g) throw new Error('저장소 주소가 없습니다');
   const path = monthPath(g, month);
@@ -9273,7 +9295,8 @@ async function pushMonth(month){
         S.rows.forEach(x=>{ if (x.month === month && x.src) delete x.src; });   /* 올라간 캡처 표시는 지움 */
         saveState();
         if (FULLPUT_BLOCK){ FULLPUT_BLOCK = null; fullPutBlockSave(); }
-        if (ctx.patches.length) patchLogAdd(month + ' 전체 업로드 성공 (base64 ' + fullB64 + ') — 옛 패치는 시각 기준으로 무시됨');
+        /* 전체 파일에 모두 들어갔으니 그 달의 옛 패치 파일은 정리합니다 (2026-12-02) */
+        if (ctx.patchShas && Object.keys(ctx.patchShas).length) await ghDeletePatchFiles(g, month, ctx.patchShas);
         return pl;
       }
       last = r;
