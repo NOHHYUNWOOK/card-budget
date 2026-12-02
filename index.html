@@ -2352,6 +2352,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .pln-tbl.grand td.nm{font-size:12.5px;font-weight:800;color:var(--ink)}
 .pln-tbl.grand td.num{font-size:15px}
 .pln-sec-empty{padding:10px 4px;font-size:12px;font-weight:650;color:var(--muted)}
+.pln-sec-note{padding:5px 4px 0;font-size:10.5px;font-weight:650;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
 .pln-empty{padding:16px 4px;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.5}
 .pln-empty b{color:var(--ink2);font-weight:800}
 .pln-foot{display:flex;align-items:center;gap:8px;padding:2px 16px 12px}
@@ -12777,7 +12778,7 @@ function planPeriod(){
 /* 계획 항목 id → 그 기간 실제 금액. src 에는 무엇을 더했는지(분류·항목 이름)를 남깁니다 */
 function planExecMap(){
   const sel = F.month;
-  const out = {amt: {}, src: {}};
+  const out = {amt: {}, src: {}, extra: {card: [], cash: []}};
   const add = (id, v, label)=>{
     if (!id) return;
     out.amt[id] = (out.amt[id] || 0) + v;
@@ -12793,7 +12794,11 @@ function planExecMap(){
       const c = String(r.category || '').trim() || '기타';
       cats.set(c, (cats.get(c) || 0) + (+r.amount || 0));
     });
-    cats.forEach((v, c)=>{ add(planResolveName(c, cardItems), v, c); });
+    cats.forEach((v, c)=>{
+      const id = planResolveName(c, cardItems);
+      if (id) add(id, v, c);
+      else if (v) out.extra.card.push([c, v]);        /* 계획에 없는 분류 — 표 아래에만 알려 줍니다 */
+    });
   }
   const cashItems = SALARY_PLAN.items.filter(x=> planSecOf(x) !== 'card');
   if (cashItems.length){
@@ -12812,7 +12817,10 @@ function planExecMap(){
     bmap.forEach((v, it)=>{
       if (!v.out) return;
       const amt = -v.net;
-      if (amt > 0) add(planResolveName(it, cashItems), amt, it);
+      if (amt <= 0) return;
+      const id = planResolveName(it, cashItems);
+      if (id) add(id, amt, it);
+      else out.extra.cash.push([it, amt]);            /* 계획에 없는 현금 항목 */
     });
   }
   return out;
@@ -12934,6 +12942,11 @@ function renderBankPlan(){
         '<tr class="sub"><td class="nm">소계</td>' + planNumCell(pSum, 'pl') + planNumCell(eSum, 'ex') +
         planNumCell(dfS, 'df', planDiffCls(dfS), true) + '</tr>' +
         '</tbody></table>';
+      const extra = (s.key === 'card' ? exec.extra.card : (s.key === 'cash' ? exec.extra.cash : []));
+      if (extra.length){
+        html += '<div class="pln-sec-note">계획에 없는 ' + (s.key === 'card' ? '분류' : '항목') + ' · ' +
+          extra.map(x=> esc(x[0]) + ' ' + won(x[1])).join(' · ') + '</div>';
+      }
     }
     html += '</div>';
   });
