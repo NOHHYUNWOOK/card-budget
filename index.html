@@ -2341,13 +2341,15 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .pln-tbl td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-weight:800;
   padding-right:5px;padding-left:4px}      /* 오른쪽 여백을 조금 더 — 숫자가 옆 세로선에 붙지 않게 */
 .pln-tbl td.num small{font-size:9.5px;font-weight:700;color:var(--ink2);margin-left:1px;letter-spacing:0}
-.pln-tbl td.num.pl{color:var(--ink2);font-weight:700}
+.pln-tbl td.num.pl{color:#15803d;font-weight:800}      /* 계획 금액은 수입과 같은 초록 (2026-12-02 사용자 요청) */
+.pln-tbl td.num.pl small{color:#3f8f5c}
 .pln-tbl td.num.ex{color:var(--ink)}
 .pln-tbl td.num.df.pos{color:#d92d20}      /* 실행이 계획보다 많음 = 초과 (빨강) */
 .pln-tbl td.num.df.neg{color:#1d4ed8}      /* 실행이 계획보다 적음 = 절약 (파랑) */
 .pln-tbl td.num.df.zero{color:var(--muted);font-weight:700}
 .pln-tbl tr.row.tap{cursor:pointer}
 .pln-tbl tr.row.tap:hover td{background:#f7f9fd}
+.pln-tbl tr.row.tap:hover td.nm.hlon{background:var(--pbg)}   /* 하이라이트 칸은 마우스를 올려도 색을 지킵니다 */
 .pln-tbl tr.sub td{border-top:1px solid #d7dde8;border-bottom:0;padding-top:8px;font-weight:800}
 .pln-tbl tr.sub td.nm{font-size:11.5px;color:var(--ink2)}
 .pln-tbl.grand{border-top:2px solid #cfd7e5}
@@ -2356,6 +2358,35 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .pln-tbl.grand td.nm{font-size:12.5px;font-weight:800;color:var(--ink)}
 .pln-tbl.grand td.num{font-size:15px;padding-right:5px;padding-left:4px}
 .pln-sec-empty{padding:10px 4px;font-size:12px;font-weight:650;color:var(--muted)}
+/* ---------- 항목 칸 하이라이트 + 순서 바꾸기 (2026-12-02 사용자 요청) ----------
+   · 하이라이트: 1열 배경을 프리셋 파스텔 색으로 칠하고 왼쪽에 색선, 이름 옆에 작은 라벨 칩.
+   · 순서: 잠금을 풀면 이름 앞 ⋮⋮(끌기)와 칸 오른쪽 ▲▼가 나옵니다. 390px에서도 1열 폭을 지키게
+     이름은 줄어들고 칩은 다음 줄로 접힙니다. */
+.pln-tbl td.nm{position:relative}
+.pln-tbl td.nm.unl{padding-right:17px}
+.pln-tbl td.nm.hlon{background:var(--pbg);box-shadow:inset 3px 0 0 var(--pln)}
+.pln-tbl .nline{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;row-gap:2px;min-width:0}
+.pln-tbl .nline .t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pln-tbl .nline .hlc{flex:none;font-size:9.5px;font-weight:800;line-height:1.35;padding:0 4px;border-radius:5px;
+  background:#fff;border:1px solid var(--pln);color:var(--pink);letter-spacing:-.01em}
+.pln-tbl .gh{flex:none;display:inline-flex;align-items:center;justify-content:center;width:11px;height:18px;
+  color:#9aa4b2;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.pln-tbl .gh svg{display:block;pointer-events:none}
+.pln-tbl .gh:active{cursor:grabbing}
+.pln-tbl .mv{position:absolute;right:1px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:1px;z-index:1}
+.pln-tbl .mv button{width:15px;height:12px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;
+  border:1px solid #dbe3ef;background:#fff;color:#41556f;border-radius:4px;font-family:inherit;font-size:7px;line-height:1}
+.pln-tbl .mv button:active{background:var(--accent-soft);border-color:#b9cdf5;color:#1d4ed8}
+.pln-tbl .mv button:disabled{opacity:.3;background:#f7f9fd}
+.pln-tbl tr.dragging td{background:#eef4ff}
+.pln-tbl tr.dragging td.nm.hlon{background:var(--pbg)}
+.pln-edit .fld.hlfld{flex:1 1 100%;min-width:0}
+.pln-edit .plnhl{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:26px}
+.pln-edit .phlc{border:1px solid var(--pln,#d7dde8);background:var(--pbg,#f8fafc);color:var(--pink,#475569);
+  border-radius:7px;padding:3px 8px;font-size:11.5px;font-weight:800;font-family:inherit;line-height:1.25;white-space:nowrap}
+.pln-edit .phlc.none{--pln:#b6c2d2;--pbg:#f4f6fa;--pink:#4b5563}
+.pln-edit .phlc.on{outline:2px solid var(--pln);outline-offset:1px;font-weight:900}
+.pln-edit .phlc.add{background:#fff;border-style:dashed;border-color:#b9cdf5;color:#1d4ed8}
 .pln-sec-note{padding:5px 4px 0;font-size:10.5px;font-weight:650;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
 .pln-empty{padding:16px 4px;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.5}
 .pln-empty b{color:var(--ink2);font-weight:800}
@@ -2406,6 +2437,10 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 @media (max-width:430px){
   .pln-tbl col.c-nm{width:31%}
   .pln-tbl col.c-num{width:23%}
+  .pln-tbl td.nm.unl{padding-right:16px}
+  .pln-tbl .mv button{width:14px;height:11px;font-size:6.5px}
+  .pln-tbl .nline .hlc{font-size:9px;padding:0 3px}
+  .pln-tbl .gh{width:10px}
   .pln-tbl td.num small{display:none}    /* 390px — 숫자만 남겨 네 열이 한 줄에 */
   .pln-tbl td.num{padding-right:4px;padding-left:3px}
   .pln-tbl.grand td{padding:9px 3px 11px 2px}
@@ -5942,7 +5977,7 @@ const LOCK_META = {
   limit:     {name: '카드별 한도', tip: '카드별 한도 잠금을 풀었습니다 — 한도 칸을 눌러 고치세요'},
   bankItems: {name: '계좌내역',   tip: '계좌내역 잠금을 풀었습니다 — 항목·예산·실행을 누르면 고쳐지고, ⠿로 순서를 바꿉니다'},
   settle:    {name: '정산 Simulation', tip: '정산 예산 잠금을 풀었습니다 — 예산 칸을 눌러 고치세요'},
-  bankPlan:  {name: '월급 지출계획', tip: '월급 지출계획 잠금을 풀었습니다 — 항목을 눌러 고치고, ＋ 항목으로 더하세요'},
+  bankPlan:  {name: '월급 지출계획', tip: '월급 지출계획 잠금을 풀었습니다 — 항목을 눌러 고치고, ＋ 항목으로 더하며, ⋮⋮ 끌기·▲▼로 순서를 바꿉니다'},
   cardDetail:{name: '카드 상세 내역', tip: '상세 내역 잠금을 풀었습니다 — ✎로 날짜·가맹점·금액·비고 수정, ⊘로 결제예정 미반영, ⠿로 순서 바꾸기, 골라서 삭제'},
   bankDetail:{name: '현금 상세 내역', tip: '현금 상세 잠금을 풀었습니다 — 행을 눌러 고치고, 골라서 지우고, ⠿로 순서를 바꿉니다'}
 };
@@ -12668,9 +12703,47 @@ function renderBankCharts(){
      3기기와 맞춥니다(더 나중에 바꾼 쪽이 이깁니다).
    ============================================================ */
 const PLAN_KEY = LS_KEY + '.salaryplan';
-let SALARY_PLAN = {items: [], salary: null, salaryFm: '', updatedAt: ''};
-let planEdit = null;            /* null · {id:'new'} · {id:'salary'} · {id:항목 id} */
+/* 지출계획 하이라이트 기본 프리셋 — 고정비(파랑)·유동비(초록). 2026-12-02 사용자 요청.
+   · 상세내역 하이라이트(HL)와는 따로 삽니다: 프리셋은 salaryPlan.presets, 항목은 item.hl 에만.
+   · 색은 상세내역과 같은 팔레트(HL_PALETTE)를 쓰되 id 는 'p'/'q' 로 시작해 HL id('h…')와 겹치지 않습니다. */
+const PLAN_HL_BASE = [
+  {id: 'pfix', color: 'blue',  label: '고정비'},
+  {id: 'pvar', color: 'green', label: '유동비'}
+];
+function planHlBase(){ return PLAN_HL_BASE.map(p=> ({id: p.id, color: p.color, label: p.label})); }
+let SALARY_PLAN = {items: [], salary: null, salaryFm: '', presets: planHlBase(), updatedAt: ''};
+let planEdit = null;            /* null · {id:'new', sec, hl, draft} · {id:'salary'} · {id:항목 id, hl, draft} */
 function planNewId(){ return 'p' + Math.random().toString(36).slice(2, 7) + Date.now().toString(36).slice(-3); }
+function planHlId(v){ return /^[A-Za-z0-9_-]{1,24}$/.test(String(v == null ? '' : v)) ? String(v) : ''; }
+function planNewPresetId(){ return 'q' + Math.random().toString(36).slice(2, 7) + Date.now().toString(36).slice(-3); }
+/* 프리셋 목록 — 없으면 빈 배열로 만들어 둡니다 (사용자가 둘 다 지운 경우 기본값을 되살리지 않음) */
+function planPresets(){ return SALARY_PLAN.presets || (SALARY_PLAN.presets = []); }
+function planPreset(id){
+  const s = planHlId(id); if (!s) return null;
+  return planPresets().find(p=> p.id === s) || null;
+}
+/* 항목에 칠할 색 — 프리셋 id 를 팔레트 색으로 풀어 줍니다. 지운 프리셋이면 null(색 없음) */
+function planHlSpec(id){
+  const p = planPreset(id); if (!p) return null;
+  const c = hlPalette(p.color); if (!c) return null;
+  return {id: p.id, label: p.label || c.name, color: p.color, bg: c.bg, line: c.line, ink: c.ink};
+}
+function planHlStyle(s){ return ' style="--pbg:' + s.bg + ';--pln:' + s.line + ';--pink:' + s.ink + '"'; }
+function planHlCount(id){
+  let n = 0;
+  SALARY_PLAN.items.forEach(x=>{ if (planHlId(x.hl) === id) n++; });
+  return {total: n, card: 0, bank: 0, plan: n};
+}
+function planNormPresets(list){
+  const out = [];
+  (Array.isArray(list) ? list : []).forEach(x=>{
+    if (!x || typeof x !== 'object') return;
+    const id = planHlId(x.id); if (!id || out.some(y=> y.id === id)) return;
+    const color = hlPalette(x.color) ? x.color : 'yellow';
+    out.push({id: id, color: color, label: String(x.label || '').trim().slice(0, 8) || hlPalette(color).name});
+  });
+  return out;
+}
 function planNormItem(x){
   if (!x || typeof x !== 'object') return null;
   const name = String(x.name == null ? '' : x.name).replace(/\s+/g, ' ').trim().slice(0, 24);
@@ -12678,7 +12751,7 @@ function planNormItem(x){
   const amount = Math.max(0, Math.min(1e12, Math.round(+x.amount || 0)));
   const memo = String(x.memo == null ? '' : x.memo).replace(/\s+/g, ' ').trim().slice(0, 40);
   const fm = isFormulaText(x.fm) ? formulaText(x.fm) : '';
-  return {id: String(x.id || planNewId()), name: name, amount: amount, memo: memo, fm: fm};
+  return {id: String(x.id || planNewId()), name: name, amount: amount, memo: memo, fm: fm, hl: planHlId(x.hl)};
 }
 /* 같은 id 가 둘 이상이면 뒤엣것을 새 id 로 — 화면에서 두 줄이 같이 열리지 않게 */
 function planUniqueIds(items){
@@ -12700,17 +12773,21 @@ function planLoad(){
       items: planUniqueIds((Array.isArray(p.items) ? p.items : []).map(planNormItem).filter(Boolean)),
       salary: planSalaryOf(p.salary),
       salaryFm: isFormulaText(p.salaryFm) ? formulaText(p.salaryFm) : '',
+      /* 예전(v1) 기록에는 프리셋이 없습니다 — 그때는 기본 고정비·유동비로 시작합니다 */
+      presets: Array.isArray(p.presets) ? planNormPresets(p.presets) : planHlBase(),
       updatedAt: String(p.updatedAt || '')
     };
   } catch(e){}
 }
 function planStoreObj(){
-  const o = {v: 1, items: SALARY_PLAN.items.map(x=>{
+  const o = {v: 2, items: SALARY_PLAN.items.map(x=>{
     const it = {id: x.id, name: x.name, amount: Math.round(+x.amount || 0)};
     if (x.memo) it.memo = x.memo;
     if (x.fm) it.fm = x.fm;
+    const hl = planHlId(x.hl);
+    if (hl && planPreset(hl)) it.hl = hl;          /* 지운 프리셋 id 는 싣지 않습니다 */
     return it;
-  })};
+  }), presets: planPresets().map(p=> ({id: p.id, color: p.color, label: p.label}))};
   if (SALARY_PLAN.salary != null){
     o.salary = Math.round(SALARY_PLAN.salary);
     if (SALARY_PLAN.salaryFm) o.salaryFm = SALARY_PLAN.salaryFm;
@@ -12733,8 +12810,11 @@ function planApplyRemote(obj, at){
     items: planUniqueIds((Array.isArray(obj.items) ? obj.items : []).map(planNormItem).filter(Boolean)),
     salary: planSalaryOf(obj.salary),
     salaryFm: isFormulaText(obj.salaryFm) ? formulaText(obj.salaryFm) : '',
+    presets: Array.isArray(obj.presets) ? planNormPresets(obj.presets) : planHlBase(),
     updatedAt: String(at || obj.updatedAt || '')
   };
+  /* 남은 항목의 색 중 지금 프리셋에 없는 id 는 지웁니다 — 다른 기기에서 지운 색이 남지 않게 */
+  SALARY_PLAN.items.forEach(x=>{ if (x.hl && !planPreset(x.hl)) x.hl = ''; });
   planStore();
   return true;
 }
@@ -12855,34 +12935,64 @@ function planColgroup(){ return '<colgroup><col class="c-nm"><col class="c-num">
 function planTableHead(){
   return planColgroup() + '<thead><tr><th class="nm">항목</th><th>계획</th><th>실행</th><th>차액</th></tr></thead>';
 }
-function planRowHtml(it, unlocked, exec, src, mult){
+function planRowHtml(it, unlocked, exec, src, mult, first, last){
   const plan = Math.round((+it.amount || 0) * mult);
   const ex = Math.round(+exec || 0);
   const df = ex - plan;
-  const tip = [it.name,
+  const hls = planHlSpec(it.hl);
+  const tip = [it.name, (hls ? hls.label + ' · ' : '') +
     '계획 ' + won(plan) + (mult > 1 ? ' (월 ' + won(it.amount) + ' × ' + mult + '개월)' : ''),
     '실행 ' + won(ex) + (src && src.length ? ' (' + src.join(' + ') + ')' : ''),
     '차액 ' + (df > 0 ? '+' : df < 0 ? '−' : '') + won(Math.abs(df))].join(' · ');
   return '<tr class="row' + (unlocked ? ' tap' : '') + '" data-planrow="' + esc(it.id) + '" title="' + esc(tip) + '">' +
-    '<td class="nm"><span class="t">' + esc(it.name) + '</span>' +
-      (planSecOf(it) === 'other' && it.memo ? '<span class="m">' + esc(it.memo) + '</span>' : '') + '</td>' +
+    '<td class="nm' + (hls ? ' hlon' : '') + (unlocked ? ' unl' : '') + '"' + (hls ? planHlStyle(hls) : '') + '>' +
+      '<span class="nline">' +
+        (unlocked ? '<span class="gh" data-plnghandle="1" role="button" aria-label="끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">' +
+          '<svg viewBox="0 0 8 16" width="8" height="16" aria-hidden="true" focusable="false"><g fill="currentColor">' +
+          '<circle cx="2" cy="2.5" r="1.1"/><circle cx="6" cy="2.5" r="1.1"/>' +
+          '<circle cx="2" cy="8" r="1.1"/><circle cx="6" cy="8" r="1.1"/>' +
+          '<circle cx="2" cy="13.5" r="1.1"/><circle cx="6" cy="13.5" r="1.1"/></g></svg></span>' : '') +
+        '<span class="t">' + esc(it.name) + '</span>' +
+        (hls ? '<span class="hlc">' + esc(hls.label) + '</span>' : '') +
+      '</span>' +
+      (planSecOf(it) === 'other' && it.memo ? '<span class="m">' + esc(it.memo) + '</span>' : '') +
+      (unlocked ? '<span class="mv">' +
+        '<button type="button" class="up" data-plnmove="-1" data-id="' + esc(it.id) + '"' + (first ? ' disabled aria-disabled="true"' : '') + ' aria-label="' + esc(it.name) + ' 위로 옮기기">▲</button>' +
+        '<button type="button" class="dn" data-plnmove="1" data-id="' + esc(it.id) + '"' + (last ? ' disabled aria-disabled="true"' : '') + ' aria-label="' + esc(it.name) + ' 아래로 옮기기">▼</button></span>' : '') +
+    '</td>' +
     planNumCell(plan, 'pl') + planNumCell(ex, 'ex') + planNumCell(df, 'df', planDiffCls(df), true) +
   '</tr>';
 }
+function planHlChipsHtml(cur){
+  const list = planPresets();
+  let h = '<div class="plnhl">';
+  h += '<button type="button" class="phlc none' + (!cur ? ' on' : '') + '" data-plnhl="" aria-pressed="' + (!cur ? 'true' : 'false') + '">없음</button>';
+  list.forEach(p=>{
+    const s = planHlSpec(p.id); if (!s) return;
+    const on = cur === p.id;
+    h += '<button type="button" class="phlc' + (on ? ' on' : '') + '" data-plnhl="' + esc(p.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + planHlStyle(s) + '>' + esc(s.label) + '</button>';
+  });
+  h += '<button type="button" class="phlc add" data-plnhlnew="1" title="이름·색을 새로 만들거나 지우기">＋ 새 색</button>';
+  return h + '</div>';
+}
 function planItemEditHtml(it, sec){
   const isNew = !it;
+  const d = (planEdit && planEdit.draft) || {};
   const amt = it ? (+it.amount || 0) : 0;
-  const shown = it ? (it.fm || amtPrefillText(amt)) : '';
-  const cur = it ? String(it.memo || '') : (sec === 'card' ? '카드' : '현금');
+  const shown = d.amt != null ? d.amt : (it ? (it.fm || amtPrefillText(amt)) : '');
+  const nmVal = d.name != null ? d.name : (it ? it.name : '');
+  const cur = d.memo != null ? d.memo : (it ? String(it.memo || '') : (sec === 'card' ? '카드' : '현금'));
   const opts = ['현금', '카드'];
   if (cur && opts.indexOf(cur) < 0) opts.push(cur);          /* 예전에 적어 둔 다른 비고도 잃지 않게 */
   const optHtml = opts.map(o=> '<option value="' + esc(o) + '"' + (o === cur ? ' selected' : '') + '>' +
     (o === '현금' ? '💵 현금' : o === '카드' ? '💳 카드' : esc(o)) + '</option>').join('');
+  const hlCur = (planEdit && planEdit.hl != null) ? planEdit.hl : (it ? planHlId(it.hl) : '');
   return '<div class="pln-edit">' +
     '<span class="who">' + (isNew ? '＋ 새 항목' : '항목 수정') + '</span>' +
-    '<label class="fld nmrow"><span>항목</span><input id="plnName" type="text" maxlength="24" autocomplete="off" value="' + esc(it ? it.name : '') + '" placeholder="예: 생활비" aria-label="항목 이름"></label>' +
+    '<label class="fld nmrow"><span>항목</span><input id="plnName" type="text" maxlength="24" autocomplete="off" value="' + esc(nmVal) + '" placeholder="예: 생활비" aria-label="항목 이름"></label>' +
     '<label class="fld half"><span>계획(원)</span><input id="plnAmt" type="text" inputmode="decimal" data-calc="1" autocomplete="off" value="' + esc(shown ? amtPrefillText(shown) : '') + '" placeholder="=200000+100000" aria-label="계획 금액"></label>' +
     '<label class="fld half"><span>구분</span><select id="plnMemo" aria-label="현금/카드 구분">' + optHtml + '</select></label>' +
+    '<div class="fld hlfld"><span>하이라이트</span>' + planHlChipsHtml(hlCur) + '</div>' +
     '<span class="calc-hint" id="plnCalc"></span>' +
     '<span class="pln-btns"><button type="button" class="btn primary" data-plnsave="1">' + (isNew ? '추가' : '저장') + '</button>' +
     '<button type="button" class="btn ghost" data-plncancel="1">취소</button>' +
@@ -12909,7 +13019,8 @@ function renderBankPlan(){
   const exec = planExecMap();
   const sal = SALARY_PLAN.salary;
   const hint = $('#planHint');
-  if (hint) hint.textContent = '매달 고정 · 항목 ' + fmt(items.length) + '개 · ' + per.label;
+  if (hint) hint.textContent = '매달 고정 · 항목 ' + fmt(items.length) + '개 · ' + per.label +
+    (unlocked ? ' · 끌어서 순서 · ▲▼' : '');
   const planAll = planTotal() * mult;
   const left = (sal != null) ? sal * mult - planAll : null;
   let html = '<div class="pln-top"><span class="lab">월급</span>';
@@ -12934,11 +13045,11 @@ function renderBankPlan(){
     const editingNew = !!(planEdit && planEdit.id === 'new' && (planEdit.sec || 'cash') === s.key);
     if (s.key === 'other' && !list.length && !editingNew) return;          /* 기타는 있을 때만 */
     let pSum = 0, eSum = 0, rows = '';
-    list.forEach(it=>{
+    list.forEach((it, k)=>{
       const ex = exec.amt[it.id] || 0;
       pSum += (+it.amount || 0) * mult;
       eSum += Math.round(ex);
-      rows += planRowHtml(it, unlocked, ex, exec.src[it.id], mult);
+      rows += planRowHtml(it, unlocked, ex, exec.src[it.id], mult, k === 0, k === list.length - 1);
       if (planEdit && planEdit.id === it.id) rows += '<tr class="pln-edrow"><td colspan="4">' + planItemEditHtml(it, s.key) + '</td></tr>';
     });
     if (editingNew) rows += '<tr class="pln-edrow"><td colspan="4">' + planItemEditHtml(null, s.key) + '</td></tr>';
@@ -12973,6 +13084,9 @@ function renderBankPlan(){
 function planFocus(id){
   setTimeout(()=>{
     const i = document.getElementById(id); if (!i) return;
+    /* 이미 편집창의 다른 칸에 커서가 있으면 뺏지 않습니다 (금액을 누르자마자 이름칸으로 돌아가는 일 방지) */
+    const ae = document.activeElement;
+    if (ae && ae !== i && ae.tagName === 'INPUT' && ae.closest && ae.closest('.pln-edit')) return;
     try { i.focus(); const n = String(i.value || '').length; i.setSelectionRange(n, n); } catch(e){}
   }, 30);
 }
@@ -12994,12 +13108,14 @@ function planSaveItem(){
   const fm = isFormulaText(raw) ? formulaText(raw) : '';
   let memo = String(elM ? elM.value : '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (!memo) memo = (planEdit && planEdit.sec === 'card') ? '카드' : '현금';
+  const hlWish = planHlId(planEdit && planEdit.hl);
+  const hl = (hlWish && planPreset(hlWish)) ? hlWish : '';
   if (isNew){
-    SALARY_PLAN.items.push({id: planNewId(), name: name, amount: amount, memo: memo, fm: fm});
+    SALARY_PLAN.items.push({id: planNewId(), name: name, amount: amount, memo: memo, fm: fm, hl: hl});
   } else {
     const it = SALARY_PLAN.items.find(x=> x.id === planEdit.id);
     if (!it){ planEdit = null; renderBankPlan(); return; }
-    it.name = name; it.amount = amount; it.memo = memo; it.fm = fm;
+    it.name = name; it.amount = amount; it.memo = memo; it.fm = fm; it.hl = hl;
   }
   planEdit = null;
   planTouch((isNew ? '지출계획 ' + name + ' 추가' : '지출계획 ' + name + ' 수정'));
@@ -13041,6 +13157,121 @@ function planClearSalary(){
   renderBankPlan();
   if (had) toast('월급을 지웠습니다 — 총합만 보입니다');
 }
+/* ---------- 항목 순서 바꾸기 (2026-12-02 사용자 요청) ----------
+   SALARY_PLAN.items 배열 순서가 곧 화면 순서입니다. 섹션(현금·카드·기타) 안에서만
+   자리를 바꾸고, ▲▼ 버튼과 ⋮⋮ 끌기 둘 다 같은 결과를 냅니다. 바꾸면 바로 저장·동기화. */
+function planSecItems(sec){ return SALARY_PLAN.items.filter(x=> planSecOf(x) === sec); }
+function planApplySecOrder(sec, ids){
+  const q = ids.slice();
+  const byId = {};
+  SALARY_PLAN.items.forEach(x=>{ byId[x.id] = x; });
+  SALARY_PLAN.items = SALARY_PLAN.items.map(x=>{
+    if (planSecOf(x) !== sec) return x;
+    const id = q.shift();
+    return (id && byId[id]) || x;
+  });
+}
+function planMove(id, dir){
+  if (!lockOpen('bankPlan')) return false;
+  const it = SALARY_PLAN.items.find(x=> x.id === id); if (!it) return false;
+  const sec = planSecOf(it);
+  const same = planSecItems(sec);
+  const i = same.findIndex(x=> x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= same.length) return false;
+  const ids = same.map(x=> x.id);
+  ids.splice(j, 0, ids.splice(i, 1)[0]);
+  planApplySecOrder(sec, ids);
+  planTouch('지출계획 순서');
+  return true;
+}
+let PLAN_GRIP = null;
+function planGripCancel(){
+  window.removeEventListener('pointermove', planGripMove);
+  window.removeEventListener('pointerup', planGripEnd);
+  window.removeEventListener('pointercancel', planGripEnd);
+  if (PLAN_GRIP && PLAN_GRIP.tr) PLAN_GRIP.tr.classList.remove('dragging');
+  document.body.classList.remove('dragactive');
+  PLAN_GRIP = null;
+}
+function planGripStart(ev){
+  const h = (ev.target && ev.target.closest) ? ev.target.closest('[data-plnghandle]') : null;
+  if (!h) return;
+  if (!lockOpen('bankPlan')) return;
+  if (planEdit) return;                     /* 편집창이 열려 있으면 순서는 건드리지 않습니다 */
+  const tr = h.closest('tr[data-planrow]'); if (!tr) return;
+  ev.preventDefault(); ev.stopPropagation();
+  PLAN_GRIP = {id: tr.dataset.planrow, tr: tr, tb: tr.parentNode, startY: ev.clientY, moved: false};
+  window.addEventListener('pointermove', planGripMove, {passive: false});
+  window.addEventListener('pointerup', planGripEnd);
+  window.addEventListener('pointercancel', planGripEnd);
+}
+function planGripMove(ev){
+  if (!PLAN_GRIP) return;
+  if (!PLAN_GRIP.moved){
+    if (Math.abs(ev.clientY - PLAN_GRIP.startY) < 4) return;
+    PLAN_GRIP.moved = true;
+    PLAN_GRIP.tr.classList.add('dragging');
+    document.body.classList.add('dragactive');
+  }
+  if (ev.cancelable) ev.preventDefault();
+  const y = ev.clientY, edge = 76;
+  if (y < edge) window.scrollBy(0, -Math.max(4, (edge - y) / 3));
+  else if (y > window.innerHeight - edge) window.scrollBy(0, Math.max(4, (y - (window.innerHeight - edge)) / 3));
+  const tr = PLAN_GRIP.tr, tb = PLAN_GRIP.tb;
+  let ref = null;
+  Array.from(tb.querySelectorAll('tr[data-planrow]')).forEach(o=>{
+    if (ref || o === tr) return;
+    const rc = o.getBoundingClientRect();
+    if (y < rc.top + rc.height / 2) ref = o;
+  });
+  const sub = tb.querySelector('tr.sub');
+  if (ref){ if (tr.nextElementSibling !== ref) tb.insertBefore(tr, ref); }
+  else if (sub){ if (tr.nextElementSibling !== sub) tb.insertBefore(tr, sub); }
+}
+function planGripEnd(){
+  if (!PLAN_GRIP) return;
+  const g = PLAN_GRIP;
+  const moved = g.moved;
+  const ids = Array.from(g.tb.querySelectorAll('tr[data-planrow]')).map(tr=> tr.dataset.planrow).filter(Boolean);
+  planGripCancel();
+  if (!moved) return;
+  const it = SALARY_PLAN.items.find(x=> x.id === g.id);
+  if (!it){ renderBankPlan(); return; }
+  const sec = planSecOf(it);
+  const sameIds = planSecItems(sec).map(x=> x.id);
+  const next = ids.filter(id=> sameIds.indexOf(id) >= 0);
+  if (next.length !== sameIds.length){ renderBankPlan(); return; }
+  planApplySecOrder(sec, next);
+  planTouch('지출계획 순서');
+  renderBankPlan();
+  toast('순서를 바꿨습니다 · 다른 기기에도 같은 순서로 남습니다');
+}
+/* ---------- 지출계획 하이라이트 프리셋 관리 ---------- */
+function planHlDeletePreset(id){
+  const p = planPreset(id); if (!p) return;
+  const n = planHlCount(p.id).total;
+  askConfirm('하이라이트 삭제', '「' + p.label + '」 하이라이트를 지울까요?' +
+    (n ? '\n이 색으로 칠한 항목 ' + n + '개의 색도 함께 지워집니다.' : ''), '삭제', ()=>{
+    SALARY_PLAN.presets = planPresets().filter(x=> x.id !== p.id);
+    SALARY_PLAN.items.forEach(x=>{ if (planHlId(x.hl) === p.id) x.hl = ''; });
+    if (planEdit && planEdit.hl === p.id) planEdit.hl = '';
+    planTouch('지출계획 하이라이트 삭제');
+    renderBankPlan(); renderHlSheet();
+    toast('「' + p.label + '」 하이라이트를 지웠습니다');
+  }, true);
+}
+function planHlClearColor(id){
+  const p = planPreset(id); if (!p) return;
+  const n = planHlCount(p.id).total;
+  if (!n){ toast('「' + p.label + '」 색으로 칠한 항목이 없습니다'); return; }
+  askConfirm('하이라이트 색 해제', '「' + p.label + '」 색으로 칠한 항목 ' + n + '개의 색을 지울까요?\n하이라이트 자체는 목록에 남습니다.', '색 해제', ()=>{
+    SALARY_PLAN.items.forEach(x=>{ if (planHlId(x.hl) === p.id) x.hl = ''; });
+    if (planEdit && planEdit.hl === p.id) planEdit.hl = '';
+    planTouch('지출계획 하이라이트 해제');
+    renderBankPlan(); renderHlSheet();
+    toast('「' + p.label + '」 색을 지웠습니다');
+  }, true);
+}
 function planBind(){
   const card = $('#bankPlanCard'); if (!card) return;
   card.addEventListener('click', ev=>{
@@ -13049,7 +13280,7 @@ function planBind(){
     const addBtn = t.closest('[data-plnadd]');
     if (addBtn){
       if (!lockOpen('bankPlan')) return;
-      planEdit = {id: 'new', sec: addBtn.getAttribute('data-plnadd') === 'card' ? 'card' : 'cash'};
+      planEdit = {id: 'new', sec: addBtn.getAttribute('data-plnadd') === 'card' ? 'card' : 'cash', hl: '', draft: null};
       renderBankPlan(); planFocus('plnName'); return;
     }
     if (t.closest('[data-plnsalopen]')){
@@ -13064,17 +13295,59 @@ function planBind(){
       if (planEdit && planEdit.id && planEdit.id !== 'new' && planEdit.id !== 'salary') planDeleteItem(planEdit.id);
       return;
     }
+    /* 순서 이동 ▲▼ — 행을 누르면 열리는 편집창보다 먼저 잡습니다 */
+    const mv = t.closest('[data-plnmove]');
+    if (mv){
+      ev.preventDefault(); ev.stopPropagation();
+      if (!lockOpen('bankPlan')){ toast('월급 지출계획이 잠겨 있습니다 — 제목 옆 자물쇠를 열어 주세요'); return; }
+      if (planMove(mv.dataset.id, +mv.dataset.plnmove)){
+        renderBankPlan();
+        toast('순서를 바꿨습니다 · 다른 기기에도 같은 순서로 남습니다');
+      }
+      return;
+    }
+    if (t.closest('[data-plnghandle]')) return;      /* 끌기 손잡이 — 편집창을 열지 않습니다 */
+    /* 하이라이트 고르기 — 입력하던 이름·금액을 잃지 않게 다시 그리지 않고 표시만 바꿉니다 */
+    if (t.closest('[data-plnhlnew]')){
+      ev.preventDefault();
+      if (!lockOpen('bankPlan')) return;
+      planDraftGrab();
+      openHlSheet('', null, 'plan');
+      return;
+    }
+    const hlc = t.closest('[data-plnhl]');
+    if (hlc){
+      ev.preventDefault();
+      if (!lockOpen('bankPlan')) return;
+      if (planEdit){
+        planEdit.hl = hlc.getAttribute('data-plnhl') || '';
+        $$('#bankPlanCard .pln-edit [data-plnhl]').forEach(b=>{
+          const on = (b.getAttribute('data-plnhl') || '') === planEdit.hl;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      return;
+    }
     const row = t.closest('[data-planrow]');
     if (row){
       if (!lockOpen('bankPlan')){ toast('월급 지출계획이 잠겨 있습니다 — 제목 옆 자물쇠를 열어 주세요'); return; }
-      planEdit = {id: row.dataset.planrow};
+      const it = SALARY_PLAN.items.find(x=> x.id === row.dataset.planrow);
+      planEdit = {id: row.dataset.planrow, hl: it ? planHlId(it.hl) : '', draft: null};
       renderBankPlan();
       planFocus('plnName');
     }
   });
   card.addEventListener('input', ev=>{
-    if (ev.target && ev.target.dataset && ev.target.dataset.calc) refreshCalcHint(ev.target);
+    const t = ev.target;
+    if (t && t.dataset && t.dataset.calc) refreshCalcHint(t);
+    planDraftGrab();
   });
+  card.addEventListener('change', ev=>{
+    /* <select>는 input 이 오지 않는 경우가 있어 change 에서도 적어 둡니다 */
+    if (ev.target && ev.target.id === 'plnMemo') planDraftGrab();
+  });
+  card.addEventListener('pointerdown', planGripStart);
   card.addEventListener('keydown', ev=>{
     if (!ev.target || !ev.target.closest || !ev.target.closest('.pln-edit')) return;
     if (ev.key === 'Enter'){
@@ -13085,6 +13358,16 @@ function planBind(){
       planEdit = null; renderBankPlan();
     }
   });
+}
+/* 편집창에 입력해 둔 값을 planEdit.draft 에 적어 둡니다 — 하이라이트 시트를 열었다 와도 글이 남게 */
+function planDraftGrab(){
+  if (!planEdit || planEdit.id === 'salary') return;
+  const n = document.getElementById('plnName'), a = document.getElementById('plnAmt'), m = document.getElementById('plnMemo');
+  if (!n && !a && !m) return;
+  planEdit.draft = planEdit.draft || {};
+  if (n) planEdit.draft.name = n.value;
+  if (a) planEdit.draft.amt = a.value;
+  if (m) planEdit.draft.memo = m.value;
 }
 
 /* ---------- 정산 요약 금액 칸 다중 선택 (2026-11-25 요청) ----------
@@ -16007,12 +16290,15 @@ function hlBulkClear(presetId){
 /* ---------- 하이라이트 만들기·고치기 시트 ---------- */
 let hlDraft = {color:'yellow', label:'', editId:''};
 let hlSheetFrom = null;   /* 행 동그라미에서 연 시트라면 새로 만든 하이라이트를 그 행에 바로 입힙니다 */
-function openHlSheet(editId, from){
+let hlSheetScope = '';    /* '' = 상세내역 하이라이트(HL) ·'plan' = 월급 지출계획 하이라이트 */
+function openHlSheet(editId, from, scope){
+  if (scope !== undefined) hlSheetScope = (scope === 'plan') ? 'plan' : '';
   hlSheetFrom = from || null;
-  const p = editId ? HL.presets.find(x=> x.id === editId) : null;
+  const list = (hlSheetScope === 'plan') ? planPresets() : HL.presets;
+  const p = editId ? list.find(x=> x.id === editId) : null;
   if (p) hlDraft = {color:p.color, label:p.label, editId:p.id};
   else {
-    const used = new Set(HL.presets.map(x=> x.color));
+    const used = new Set(list.map(x=> x.color));
     const free = HL_PALETTE.find(c=> !used.has(c.key)) || HL_PALETTE[0];
     hlDraft = {color:free.key, label:'', editId:''};
   }
@@ -16026,41 +16312,58 @@ function closeHlSheet(){
   document.body.classList.remove('hlsheet-open');
   hlDraft = {color:'yellow', label:'', editId:''};
   hlSheetFrom = null;
+  hlSheetScope = '';
 }
 function renderHlSheet(){
   const body = $('#hlSheetBody'); if (!body) return;
-  const editing = hlDraft.editId ? HL.presets.find(p=> p.id === hlDraft.editId) : null;
-  const usedBy = c => HL.presets.find(p=> p.color === c.key && (!editing || p.id !== editing.id));
+  const planScope = hlSheetScope === 'plan';
+  const list = planScope ? planPresets() : HL.presets;
+  const cntOf = id=> planScope ? planHlCount(id) : hlColorCount(id);
+  const title = $('#hlSheetTitle');
+  if (title) title.textContent = planScope ? '지출계획 하이라이트' : '하이라이트';
+  const sub = document.querySelector('#hlSheetBackdrop .sheet-sub');
+  if (sub) sub.textContent = planScope
+    ? '항목 칸에 칠할 색 — 고정비·유동비처럼 나눠 보세요'
+    : '색과 이름을 골라 만들고, 누르면 그 항목만 봐요';
+  const editing = hlDraft.editId ? list.find(p=> p.id === hlDraft.editId) : null;
+  const usedBy = c => list.find(p=> p.color === c.key && (!editing || p.id !== editing.id));
   body.innerHTML =
-    '<div class="sec-title">' + (editing ? '이름·색 바꾸기' : '새 하이라이트') + '</div>' +
+    '<div class="sec-title">' + (editing ? '이름·색 바꾸기' : (planScope ? '새 하이라이트' : '새 하이라이트')) + '</div>' +
     '<div class="hlpal">' + HL_PALETTE.map(c=>{
       const taken = usedBy(c);
       return '<button type="button" class="hlswatch' + (hlDraft.color === c.key ? ' on' : '') + '" data-hlcolor="' + c.key + '" ' +
         'style="background:' + c.bg + ';border-color:' + c.line + '" aria-label="' + c.name + '" aria-pressed="' + (hlDraft.color === c.key ? 'true' : 'false') + '"' +
         (taken ? ' title="' + esc(taken.label) + ' (이 색은 이미 사용 중)"' : ' title="' + c.name + '"') + '></button>';
     }).join('') + '</div>' +
-    '<div class="hlform"><input id="hlNameInput" type="text" maxlength="8" placeholder="이름 (예: 할부, 환불)" value="' + esc(hlDraft.label) + '" aria-label="하이라이트 이름" autocomplete="off">' +
+    '<div class="hlform"><input id="hlNameInput" type="text" maxlength="8" placeholder="이름 (예: 고정비, 유동비)" value="' + esc(hlDraft.label) + '" aria-label="하이라이트 이름" autocomplete="off">' +
       '<button type="button" class="btn" data-hlsave="1">' + (editing ? '저장' : '추가') + '</button>' +
       (editing ? '<button type="button" class="btn ghost" data-hlcancel="1">취소</button>' : '') + '</div>' +
-    '<p class="tiny">색을 고르고 이름을 넣으면 상세내역 줄 앞 동그라미에서 바로 고를 수 있어요. 이름을 비우면 색 이름으로 저장됩니다.</p>' +
-    (HL.presets.length
-      ? '<div class="sec-title">내 하이라이트</div><div class="hllist">' + HL.presets.map(p=>{
+    '<p class="tiny">' + (planScope
+      ? '색을 고르고 이름을 넣으면 지출계획 항목의 하이라이트로 바로 칠할 수 있어요. 이름을 비우면 색 이름으로 저장됩니다.'
+      : '색을 고르고 이름을 넣으면 상세내역 줄 앞 동그라미에서 바로 고를 수 있어요. 이름을 비우면 색 이름으로 저장됩니다.') + '</p>' +
+    (list.length
+      ? '<div class="sec-title">' + (planScope ? '지출계획 하이라이트' : '내 하이라이트') + '</div><div class="hllist">' + list.map(p=>{
           const c = hlPalette(p.color) || HL_PALETTE[0];
           const on = editing && editing.id === p.id;
-          const cnt = hlColorCount(p.id);
-          const cntTxt = cnt.total ? ' 카드 ' + cnt.card + '건 · 현금 ' + cnt.bank + '건' : '';
+          const cnt = cntOf(p.id);
+          const cntTxt = planScope
+            ? (cnt.total ? ' 항목 ' + cnt.total + '개' : '')
+            : (cnt.total ? ' 카드 ' + cnt.card + '건 · 현금 ' + cnt.bank + '건' : '');
           return '<div class="hlitem' + (on ? ' on' : '') + '">' +
             '<button type="button" class="hlitem-main" data-hledit="' + esc(p.id) + '" title="이름·색 바꾸기">' +
               '<span class="dot" style="background:' + c.bg + ';box-shadow:inset 0 0 0 2px ' + c.line + '"></span>' +
               '<span class="nm">' + esc(p.label) + '</span><span class="ed" aria-hidden="true">✎</span></button>' +
-            '<button type="button" class="clr" data-hlclr="' + esc(p.id) + '" title="' + esc(p.label) + (cnt.total ? cntTxt + '의 색 지우기' : ' 색으로 표시한 거래가 없습니다') + '"' +
+            '<button type="button" class="clr" data-hlclr="' + esc(p.id) + '" title="' + esc(p.label) + (cnt.total ? cntTxt + '의 색 지우기' : ' 색으로 칠한 ' + (planScope ? '항목' : '거래') + '가 없습니다') + '"' +
               (cnt.total ? '' : ' disabled aria-disabled="true"') + '>색 해제</button>' +
             '<button type="button" class="del" data-hldel="' + esc(p.id) + '" aria-label="' + esc(p.label) + ' 삭제">삭제</button></div>';
         }).join('') + '</div>'
       : '<p class="tiny">아직 만든 하이라이트가 없어요. 위에서 색과 이름을 골라 추가해 주세요.</p>') +
-    '<p class="tiny">카드·현금 탭에서 함께 쓰고, 동기화를 켜 두면 다른 기기와도 맞춰져요.</p>';
+    '<p class="tiny">' + (planScope
+      ? '지출계획 항목에만 쓰고, 동기화를 켜 두면 다른 기기와도 맞춰져요.'
+      : '카드·현금 탭에서 함께 쓰고, 동기화를 켜 두면 다른 기기와도 맞춰져요.') + '</p>';
 }
 function hlSaveDraft(){
+  if (hlSheetScope === 'plan') return planHlSaveDraft();
   const inp = $('#hlNameInput');
   if (inp) hlDraft.label = String(inp.value || '').trim().slice(0, 8);
   const color = hlPalette(hlDraft.color) ? hlDraft.color : 'yellow';
@@ -16087,7 +16390,35 @@ function hlSaveDraft(){
   }
   hlSave(); markSettingsDirty('하이라이트 색'); renderHlSheet(); renderAll();
 }
+function planHlSaveDraft(){
+  const inp = $('#hlNameInput');
+  if (inp) hlDraft.label = String(inp.value || '').trim().slice(0, 8);
+  const color = hlPalette(hlDraft.color) ? hlDraft.color : 'yellow';
+  const label = hlDraft.label || hlPalette(color).name;
+  const list = planPresets();
+  if (hlDraft.editId){
+    const p = list.find(x=> x.id === hlDraft.editId);
+    if (!p){ hlDraft.editId = ''; return planHlSaveDraft(); }
+    p.color = color; p.label = label;
+    planTouch('지출계획 하이라이트 색');
+    renderBankPlan(); renderHlSheet();
+    toast('「' + label + '」 하이라이트를 저장했습니다');
+    return;
+  }
+  if (list.length >= HL_PALETTE.length){ toast('하이라이트는 ' + HL_PALETTE.length + '개까지 만들 수 있어요'); return; }
+  const id = planNewPresetId();
+  list.push({id:id, color:color, label:label});
+  const applying = !!(planEdit && planEdit.id !== 'salary');
+  if (applying) planEdit.hl = id;                 /* 편집 중인 항목에 바로 골라 둠 — 저장을 누르면 칠해집니다 */
+  planTouch('지출계획 하이라이트 색 추가');
+  const used = new Set(list.map(x=> x.color));
+  const free = HL_PALETTE.find(c=> !used.has(c.key)) || HL_PALETTE[0];
+  hlDraft = {color:free.key, label:'', editId:''};
+  renderBankPlan(); renderHlSheet(); closeHlSheet();
+  toast('「' + label + '」 하이라이트를 만들었습니다' + (applying ? ' — 저장을 누르면 항목에 칠해집니다' : ''));
+}
 function hlDeletePreset(id){
+  if (hlSheetScope === 'plan') return planHlDeletePreset(id);
   const p = HL.presets.find(x=> x.id === id); if (!p) return;
   askConfirm('하이라이트 삭제', '「' + p.label + '」 하이라이트를 지울까요? 이 색으로 표시해 둔 거래의 색은 그대로 남고, 필터 목록에서만 빠집니다.', '삭제', ()=>{
     HL.presets = HL.presets.filter(x=> x.id !== id);
@@ -16132,7 +16463,8 @@ $('#hlSheetBody').addEventListener('click', ev=>{
   const col = ev.target.closest('[data-hlcolor]');
   if (col){
     const key = col.dataset.hlcolor;
-    const taken = HL.presets.find(p=> p.color === key && p.id !== hlDraft.editId);
+    const list = (hlSheetScope === 'plan') ? planPresets() : HL.presets;
+    const taken = list.find(p=> p.color === key && p.id !== hlDraft.editId);
     if (taken){
       if (hlDraft.editId){ toast('그 색은 「' + taken.label + '」에서 쓰고 있어요'); return; }
       /* 만들기 중에 이미 쓰는 색을 고르면 그 항목 고치기로 — 같은 색이 둘 생기지 않게 */
@@ -16152,7 +16484,12 @@ $('#hlSheetBody').addEventListener('click', ev=>{
   const ed = ev.target.closest('[data-hledit]');
   if (ed){ openHlSheet(ed.dataset.hledit); return; }
   const clr = ev.target.closest('[data-hlclr]');
-  if (clr){ ev.preventDefault(); hlAskBulkClear(clr.dataset.hlclr); return; }
+  if (clr){
+    ev.preventDefault();
+    if (hlSheetScope === 'plan') planHlClearColor(clr.dataset.hlclr);
+    else hlAskBulkClear(clr.dataset.hlclr);
+    return;
+  }
   const del = ev.target.closest('[data-hldel]');
   if (del){ hlDeletePreset(del.dataset.hldel); return; }
 });
