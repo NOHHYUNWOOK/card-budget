@@ -10074,7 +10074,16 @@ function mergePayload(payload, stats){
   const index = new Map();
   const idIndex = new Map();
   S.rows.forEach(r=>{ const k = rowKey(r); if (!index.has(k)) index.set(k, []); index.get(k).push(r); if (r.id) idIndex.set(r.id, r); });
-  const seen = new Map();
+  /* 원격에 같은 id 가 있는 줄은 미리 차지해 둡니다 — 같은 날·같은 가맹점·같은 금액 결제가
+     2건일 때 2번째 건이 1번째 줄로 뭉개져 사라지던 문제를 막습니다 (2026-12-03) */
+  const claimed = new Set();
+  rows.forEach(raw=>{
+    const r = normalizeRow(raw);
+    if (!r || !r.id) return;
+    const ex = idIndex.get(r.id);
+    if (ex) claimed.add(ex);
+  });
+  const usedKeyRows = new Set();          /* 이번 병합에서 원격 줄과 짝이 정해진 이 기기 줄 */
   rows.forEach(raw=>{
     const r = normalizeRow(raw);
     if (!r) return;
@@ -10084,10 +10093,10 @@ function mergePayload(payload, stats){
     /* 같은 id 면 금액을 고쳐도 같은 줄 — 예전 금액이 새 줄처럼 되살아나지 않습니다 (2026-11-25) */
     let ex = (r.id && idIndex.get(r.id)) || null;
     if (!ex){
-      const n = seen.get(k) || 0;
-      seen.set(k, n + 1);
-      ex = arr[n];
-      if (ex) ex.id = r.id;            /* 옛 자료의 id 를 이어받아 다음부터 같은 줄로 맞춥니다 */
+      /* id 로 짝이 정해진 줄은 건드리지 않고, 아직 짝이 없는 같은 키 줄과만 잇습니다.
+         짝이 없으면 새 줄로 더합니다 — 중복 결제가 사라지지 않습니다 */
+      ex = arr.find(cand=> !claimed.has(cand) && !usedKeyRows.has(cand)) || null;
+      if (ex){ usedKeyRows.add(ex); ex.id = r.id; }   /* 옛 자료의 id 를 이어받아 다음부터 같은 줄로 맞춥니다 */
     }
     if (ex){
       matched.add(ex);
@@ -10142,6 +10151,7 @@ function mergePayload(payload, stats){
       if (!r.category){ const c = autoCategory(r.merchant, r.amount, S.rules); r.category = c || '기타'; }
       if (!S.categories.some(c=> c.name === r.category)) S.categories.push({name:r.category, color:'#64748b'});
       arr.push(r); S.rows.push(r); if (r.id) idIndex.set(r.id, r); stats.added++;
+      usedKeyRows.add(r);                 /* 같은 키의 다음 원격 줄이 이 새 줄과 다시 짝지어지지 않게 */
       matched.add(r);
     }
   });
