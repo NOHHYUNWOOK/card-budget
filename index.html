@@ -451,11 +451,40 @@ button.lim-item:active{transform:scale(.99)}
 .qcards .qc:hover{border-color:#c9d3e2;background:#f8fafd}
 .qcards .qc:active{transform:scale(.97)}
 .qcards .qc.on{background:var(--qcb,#eef2f8);border-color:var(--qcc,#94a3b8);color:var(--qcc,#334155)}
+.qcards{flex:0 1 auto}
+/* ＋ 직접 추가 — 카드사 버튼(현대) 오른쪽 끝. 같은 줄이라 스크롤해도 네 버튼과 함께 상단에 붙습니다 (2026-12-02) */
+.dtl-quick .qadd{display:inline-flex;align-items:center;justify-content:center;flex:none;
+  height:24px;padding:0 10px;border:1px solid #b9cdf7;border-radius:999px;background:#eef4ff;color:#1d4ed8;
+  font:inherit;font-size:11.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;cursor:pointer;
+  transition:background .15s,border-color .15s,box-shadow .15s}
+.dtl-quick .qadd:hover{background:#e3edff;border-color:#9dbcf7;box-shadow:0 1px 6px -2px rgba(29,78,216,.35)}
+.dtl-quick .qadd:active{transform:scale(.97)}
+.dtl-quick .qadd .qa-min{display:none}
+/* 내역이 하나도 없을 때도 직접 추가는 남습니다 — 기간·카드 버튼만 감춥니다 */
+.dtl-quick.qempty .qcards{display:none}
+.dtl-quick.qempty .qadd{margin-left:0}
 @media (max-width:639px){
-  .dtl-quick{padding:0 12px 8px;gap:6px}
+  .dtl-quick{padding:0 12px 8px;gap:5px}
   .dtl-quick .dqp{font-size:11px;max-width:40%}
-  .qcards{gap:4px}
-  .qcards .qc{height:23px;padding:0 8px;font-size:11px}
+  .qcards{gap:3px}
+  .qcards .qc{height:23px;padding:0 7px;font-size:11px;gap:3px}
+  .qcards .qc .dot{width:5px;height:5px}
+  .dtl-quick .qadd{height:23px;padding:0 9px;font-size:11px;gap:0}
+}
+/* 430px 이하 — 카드 버튼 좌우 여백·간격만 살짝 줄여 '네 버튼 + 직접 추가'가 한 줄에 넉넉히 */
+@media (max-width:430px){
+  .dtl-quick .dqp{font-size:10.5px}
+  .qcards{gap:2px}
+  .qcards .qc{padding:0 6px}
+}
+/* 아주 좁은 화면(360px 이하)에서만 '직접'을 줄여 '＋ 추가'로 — 한 줄 유지 */
+@media (max-width:360px){
+  .dtl-quick .qadd .qa-full{display:none}
+  .dtl-quick .qadd .qa-min{display:inline}
+}
+/* 넓은 화면(폴드 펼침·PC)에서는 이 줄의 오른쪽 끝에 — 머리의 캡처 버튼과 같은 선상 */
+@media (min-width:640px){
+  .dtl-quick .qadd{margin-left:auto}
 }
 /* ---------- detail panel filters (카드사 버튼 · 분류 칩: 이름만) ---------- */
 .detail-search{padding:10px 16px 9px}
@@ -2536,13 +2565,14 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <span class="hint" id="tableHint"></span>
       <div class="head-actions">
         <button class="btn" id="btnCapture2" style="padding:5px 10px;font-size:12.5px" title="카드 사용내역 캡처 이미지로 내역 추가">📸 캡처로 추가</button>
-        <button class="btn" id="btnRowAdd" style="padding:5px 10px;font-size:12.5px" title="카드 내역을 직접 입력 (금액은 5000+1800 수식도 됩니다)">＋ 직접 추가</button>
       </div>
     </div>
-    <!-- 카드사 빠른 필터 — '2026년 12월' 옆 네 버튼. .dtl-fix 안에 있어 스크롤해도 위에 붙습니다 (2026-12-02) -->
+    <!-- 카드사 빠른 필터 — '2026년 12월' 옆 네 버튼. .dtl-fix 안에 있어 스크롤해도 위에 붙습니다 (2026-12-02)
+         '＋ 직접 추가'는 현대 버튼 오른쪽 끝에 두어 이 줄과 함께 상단에 고정됩니다 (2026-12-02) -->
     <div class="dtl-quick" id="dtlQuickRow">
       <span class="dqp" id="dtlQuickPeriod"></span>
       <div class="qcards" id="cardQuick" role="group" aria-label="카드사 빠른 필터 — 누르면 그 카드사만, 다시 누르면 전체"></div>
+      <button type="button" class="qadd" id="btnRowAdd" aria-label="카드 내역 직접 추가" title="카드 내역을 직접 입력 (금액은 5000+1800 수식도 됩니다)"><span class="qa-full">＋ 직접 추가</span><span class="qa-min">＋ 추가</span></button>
     </div>
     <div class="dtl-fold" id="cardFilterBox">
     <div class="detail-search">
@@ -3750,7 +3780,8 @@ function renderCardQuick(){
   const row = $('#dtlQuickRow'); if (!row) return;
   const box = $('#cardQuick'), per = $('#dtlQuickPeriod');
   const has = S.rows.length > 0;
-  row.hidden = !has;
+  /* 내역이 없어도 '＋ 직접 추가'는 이 줄에 남깁니다 — 기간·카드 버튼만 감춥니다 (2026-12-02) */
+  row.hidden = false; row.classList.toggle('qempty', !has);
   if (!has){ if (box) box.innerHTML = ''; if (per) per.textContent = ''; return; }
   if (per) per.textContent = periodLabel(F.month);
   if (box) box.innerHTML = cardQuickHtml();
