@@ -2321,10 +2321,15 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .pln-sec-h .add{margin-left:auto;border:1px solid #cfe0ff;background:#fff;color:#1d4ed8;border-radius:8px;
   padding:3px 9px;font-size:11.5px;font-weight:800;font-family:inherit;white-space:nowrap}
 .pln-sec-h .add:hover{background:var(--accent-soft)}
-.pln-tbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.pln-tbl{display:table;width:100%;min-width:0;border-collapse:collapse;table-layout:fixed}
+/* 폰에서는 앱의 다른 표가 카드형(display:block·thead 숨김)으로 바뀌므로, 이 표만 원래 표로 되돌립니다 */
+.pln-tbl thead{display:table-header-group}
+.pln-tbl tbody{display:table-row-group}
+.pln-tbl tr{display:table-row}
+.pln-tbl th,.pln-tbl td{display:table-cell}
 .pln-tbl col.c-nm{width:34%}
 .pln-tbl col.c-num{width:22%}
-.pln-tbl th{font-size:10.5px;font-weight:800;color:var(--muted);padding:2px 3px 5px;
+.pln-tbl th{font-size:10.5px;font-weight:800;color:var(--muted);padding:2px 3px 5px;position:static;background:transparent;z-index:auto;
   border-bottom:1px solid #d7dde8;text-align:right;white-space:nowrap;letter-spacing:-.01em}
 .pln-tbl th.nm{text-align:left}
 .pln-tbl td{padding:7px 3px;border-bottom:1px solid var(--line2);font-size:13px;vertical-align:middle}
@@ -2341,7 +2346,8 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .pln-tbl tr.row.tap:hover td{background:#f7f9fd}
 .pln-tbl tr.sub td{border-top:1px solid #d7dde8;border-bottom:0;padding-top:8px;font-weight:800}
 .pln-tbl tr.sub td.nm{font-size:11.5px;color:var(--ink2)}
-.pln-tbl.grand{border-top:2px solid #cfd7e5;margin-top:2px}
+.pln-tbl.grand{border-top:2px solid #cfd7e5}
+.pln-grandwrap{padding:2px 12px 10px}
 .pln-tbl.grand td{border-bottom:0;padding:10px 3px 12px;font-size:14px}
 .pln-tbl.grand td.nm{font-size:12.5px;font-weight:800;color:var(--ink)}
 .pln-tbl.grand td.num{font-size:15px}
@@ -2378,6 +2384,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   .pln-sal{font-size:17px}
   .pln-left .v{font-size:14px}
   .pln-secs{padding:0 10px}
+  .pln-grandwrap{padding:2px 10px 9px}
   .pln-tbl th{font-size:10px;padding:2px 2px 4px}
   .pln-tbl td{font-size:12.5px;padding:6px 2px}
   .pln-tbl td.nm{font-size:12.5px;padding-left:3px}
@@ -12754,15 +12761,18 @@ function planResolveName(name, items){
   return null;
 }
 /* 지금 보고 있는 기간 — 계획은 매달 같으므로 여러 달을 보면 그 달 수만큼 계획을 더해 보여 줍니다 */
+function planDataMonths(sel){
+  const set = {};
+  S.rows.forEach(r=>{ const m = String((r && r.month) || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m) && monthInSel(m, sel)) set[m] = 1; });
+  bankMonths().forEach(m=>{ if (monthInSel(m, sel)) set[m] = 1; });
+  return Object.keys(set).sort();
+}
 function planPeriod(){
   const sel = F.month;
   if (isMonthSel(sel)) return {label: monthLabel(sel) + ' 실행', mult: 1, multi: false};
-  if (isYearSel(sel)) return {label: sel + '년 1~12월 실행', mult: 12, multi: true};
-  const set = {};
-  S.rows.forEach(r=>{ const m = String((r && r.month) || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set[m] = 1; });
-  bankMonths().forEach(m=>{ set[m] = 1; });
-  const n = Math.max(1, Object.keys(set).length);
-  return {label: '전체 ' + n + '개월 실행', mult: n, multi: true};
+  /* 연도·전체 — 자료가 있는 달 수만큼 계획을 더합니다(1월에 보는 해처럼 자료가 일부뿐이면 그만큼만) */
+  const n = Math.max(1, planDataMonths(sel).length);
+  return {label: (isYearSel(sel) ? sel + '년' : '전체') + ' ' + fmt(n) + '개월 실행', mult: n, multi: n > 1};
 }
 /* 계획 항목 id → 그 기간 실제 금액. src 에는 무엇을 더했는지(분류·항목 이름)를 남깁니다 */
 function planExecMap(){
@@ -12791,11 +12801,19 @@ function planExecMap(){
     const bmap = new Map();
     ms.forEach(mo => bankRowsAll(mo).forEach(r=>{
       if (!r || isKpiExcludedRow(r) || isCarryName(r.item)) return;
-      if (!(r.amount < 0)) return;                     /* 나간 돈만 — 월급·이자 같은 수입은 뺍니다 */
       const it = String(r.item || '').trim(); if (!it) return;
-      bmap.set(it, (bmap.get(it) || 0) - r.amount);
+      const cur = bmap.get(it) || {net: 0, out: false};
+      cur.net += (+r.amount || 0);
+      if (r.amount < 0) cur.out = true;          /* 나간 돈이 있는 항목 = 지출 항목 */
+      bmap.set(it, cur);
     }));
-    bmap.forEach((v, it)=>{ add(planResolveName(it, cashItems), v, it); });
+    /* 같은 항목의 +·− 조정 줄은 서로 상쇄해 순수하게 나간 만큼만 — 현금 탭 항목 실행 합계와 같은 기준.
+       월금·이자처럼 들어오기만 하는 항목은 지출 항목이 아니라 건너뜁니다. */
+    bmap.forEach((v, it)=>{
+      if (!v.out) return;
+      const amt = -v.net;
+      if (amt > 0) add(planResolveName(it, cashItems), amt, it);
+    });
   }
   return out;
 }
@@ -12921,9 +12939,9 @@ function renderBankPlan(){
   });
   html += '</div>';
   const dfG = gExec - gPlan;
-  html += '<table class="pln-tbl grand">' + planColgroup() +
+  html += '<div class="pln-grandwrap"><table class="pln-tbl grand">' + planColgroup() +
     '<tbody><tr><td class="nm">전체 총액</td>' + planNumCell(gPlan, 'pl') + planNumCell(gExec, 'ex') +
-    planNumCell(dfG, 'df', planDiffCls(dfG), true) + '</tr></tbody></table>';
+    planNumCell(dfG, 'df', planDiffCls(dfG), true) + '</tr></tbody></table></div>';
   body.innerHTML = html;
 }
 function planFocus(id){
