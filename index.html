@@ -2329,13 +2329,17 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .pln-tbl th,.pln-tbl td{display:table-cell}
 .pln-tbl col.c-nm{width:34%}
 .pln-tbl col.c-num{width:22%}
-.pln-tbl th{font-size:10.5px;font-weight:800;color:var(--muted);padding:2px 3px 5px;position:static;background:transparent;z-index:auto;
-  border-bottom:1px solid #d7dde8;text-align:right;white-space:nowrap;letter-spacing:-.01em}
-.pln-tbl th.nm{text-align:left}
-.pln-tbl td{padding:7px 3px;border-bottom:1px solid var(--line2);font-size:13px;vertical-align:middle}
+.pln-tbl th{font-size:10.5px;font-weight:800;color:#111827;padding:2px 4px 5px;position:static;background:transparent;z-index:auto;
+  border-bottom:1px solid #d7dde8;text-align:center;white-space:nowrap;letter-spacing:-.01em}
+.pln-tbl th.nm{text-align:center}
+/* 열 구분선 (2026-12-02 사용자 요청) — 항목·계획·실행·차액 사이를 연한 회색 세로선으로 나눕니다.
+   th+th / td+td 라서 헤더·일반 행·소계 행·전체 총액 행에 한 번에 들어갑니다. */
+.pln-tbl th + th,.pln-tbl td + td{border-left:1px solid #e5e7eb}
+.pln-tbl td{padding:7px 4px 7px 3px;border-bottom:1px solid var(--line2);font-size:13px;vertical-align:middle}
 .pln-tbl td.nm{padding-left:4px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pln-tbl td.nm .m{display:block;font-size:10.5px;font-weight:700;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pln-tbl td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-weight:800}
+.pln-tbl td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-weight:800;
+  padding-right:5px;padding-left:4px}      /* 오른쪽 여백을 조금 더 — 숫자가 옆 세로선에 붙지 않게 */
 .pln-tbl td.num small{font-size:9.5px;font-weight:700;color:var(--ink2);margin-left:1px;letter-spacing:0}
 .pln-tbl td.num.pl{color:var(--ink2);font-weight:700}
 .pln-tbl td.num.ex{color:var(--ink)}
@@ -2350,7 +2354,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .pln-grandwrap{padding:2px 12px 10px}
 .pln-tbl.grand td{border-bottom:0;padding:10px 3px 12px;font-size:14px}
 .pln-tbl.grand td.nm{font-size:12.5px;font-weight:800;color:var(--ink)}
-.pln-tbl.grand td.num{font-size:15px}
+.pln-tbl.grand td.num{font-size:15px;padding-right:5px;padding-left:4px}
 .pln-sec-empty{padding:10px 4px;font-size:12px;font-weight:650;color:var(--muted)}
 .pln-sec-note{padding:5px 4px 0;font-size:10.5px;font-weight:650;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
 .pln-empty{padding:16px 4px;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.5}
@@ -2386,13 +2390,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   .pln-left .v{font-size:14px}
   .pln-secs{padding:0 10px}
   .pln-grandwrap{padding:2px 10px 9px}
-  .pln-tbl th{font-size:10px;padding:2px 2px 4px}
-  .pln-tbl td{font-size:12.5px;padding:6px 2px}
+  .pln-tbl th{font-size:10px;padding:2px 3px 4px}
+  .pln-tbl td{font-size:12.5px;padding:6px 3px 6px 2px}
   .pln-tbl td.nm{font-size:12.5px;padding-left:3px}
-  .pln-tbl td.num{font-size:12.5px}
+  .pln-tbl td.num{font-size:12.5px;padding-right:5px;padding-left:3px}
   .pln-tbl td.num small{font-size:9px}
-  .pln-tbl.grand td{font-size:13px;padding:9px 2px 11px}
-  .pln-tbl.grand td.num{font-size:14px}
+  .pln-tbl.grand td{font-size:13px;padding:9px 3px 11px 2px}
+  .pln-tbl.grand td.num{font-size:13px;padding-right:5px;padding-left:3px}
   .pln-edit{gap:5px}
   .pln-edit .fld.nmrow{flex:1 1 100%}
   .pln-edit .fld.half{flex:1 1 38%}
@@ -2403,7 +2407,16 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   .pln-tbl col.c-nm{width:31%}
   .pln-tbl col.c-num{width:23%}
   .pln-tbl td.num small{display:none}    /* 390px — 숫자만 남겨 네 열이 한 줄에 */
-  .pln-tbl.grand td.num small{display:inline}
+  .pln-tbl td.num{padding-right:4px;padding-left:3px}
+  .pln-tbl.grand td{padding:9px 3px 11px 2px}
+  /* 전체 총액도 다른 행과 같은 12.5px·원 없이 — 8~9자리(연도 보기)도 세로선 안에 들어갑니다 (2026-12-02) */
+  .pln-tbl.grand td.num{font-size:12.5px;padding-right:4px;padding-left:3px}
+  .pln-tbl.grand td.num small{display:none}
+}
+@media (max-width:374px){
+  /* 360px대 폰 — 숫자 칸 여백을 조금 더 줄여 9자리 금액도 세로선에 닿지 않게 */
+  .pln-tbl td.num{padding-right:3px;padding-left:2px}
+  .pln-tbl.grand td.num{padding-right:3px;padding-left:2px}
 }
 
 </style>
