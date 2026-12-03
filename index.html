@@ -13182,8 +13182,8 @@ function renderBankVarChart(){
   const color = (spec && spec.line) || '#22b573';
   const year = planVarYear();
   if (hintEl) hintEl.textContent = preset
-    ? year + '년 · ' + preset.label + ' ' + fmt(items.length) + '개 · 계획 월 ' +
-      shortKrw(items.reduce((s, x)=> s + (+x.amount || 0), 0)) + '원'
+    ? year + '년 · ' + preset.label + ' ' + fmt(items.length) + '개' +
+      (items.length ? ' · 계획 월 ' + shortKrw(items.reduce((s, x)=> s + (+x.amount || 0), 0)) + '원' : '')
     : '';
   if (!items.length){
     if (totEl) totEl.innerHTML = '';
