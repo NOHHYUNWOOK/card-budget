@@ -5971,9 +5971,13 @@ function renderTop10(){
   }
   const top = pool.slice(0, 10);
   const topSum = top.reduce((s,r)=> s + r.amount, 0);
-  const allSum = pool.reduce((s,r)=> s + r.amount, 0);
+  /* 비중의 분모는 바로 아래 상세 내역 '합계'와 같은 값(미반영 제외·취소 포함 순합계)으로 맞춥니다.
+     화면에서 Top10 합계 ÷ 상세 내역 합계를 직접 확인할 수 있게 하기 위해서입니다. */
+  const periodSum = S.rows.filter(r=> monthInSel(r.month, F.month) && !isExc(r))
+    .reduce((s,r)=> s + (+r.amount || 0), 0);
+  const periodN = S.rows.filter(r=> monthInSel(r.month, F.month) && !isExc(r)).length;
   if (sumEl) sumEl.innerHTML = '<span>Top10 합계</span><b>' + fmt(topSum) + '원</b>' +
-    '<span class="rt" title="이 기간 결제 ' + fmt(pool.length) + '건 ' + fmt(allSum) + '원 중 상위 ' + fmt(top.length) + '건">사용액의 ' + (pct(topSum, allSum) >= 100 ? '100' : pct(topSum, allSum).toFixed(1)) + '%</span>';
+    (periodSum > 0 ? '<span class="rt" title="이 기간 합계 ' + fmt(periodSum) + '원(' + fmt(periodN) + '건) 중 상위 ' + fmt(top.length) + '건">합계 대비 ' + (pct(topSum, periodSum) >= 100 ? '100' : pct(topSum, periodSum).toFixed(1)) + '%</span>' : '');
   list.innerHTML = top.map((r,i)=>{
     const memo = String(r.memo || '').trim();
     return '<li class="top-row" data-topid="' + esc(r.id) + '" tabindex="0" role="button" ' +
