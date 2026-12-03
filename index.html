@@ -349,6 +349,11 @@ button.lim-item:active{transform:scale(.99)}
 .chart-card.wide{grid-column:1 / -1}
 .chart-body{padding:8px 14px 0}
 @media (max-width:560px){ .chart-body{padding:6px 10px 0} }
+/* 현금 탭 연간 유동비 지출 — 좁은 화면에서는 기간·계획 안내를 제목 줄 아래 왼쪽에 한 줄로 (2026-12-03) */
+@media (max-width:560px){
+  #bankVarChartCard .card-head{gap:6px 8px}
+  #bankVarChartCard .hint{margin-left:0;flex-basis:100%;text-align:left}
+}
 /* ---------- annual line chart ---------- */
 .aline-legend{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:2px 0 8px}
 .aline-legend .lbl{font-size:11.5px;color:var(--muted);font-weight:600;margin-right:2px}
@@ -2748,6 +2753,15 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <span class="hint" id="planHint"></span>
     </div>
     <div id="planBody"></div>
+  </section>
+
+  <section class="card cv-bank" id="bankVarChartCard">
+    <div class="card-head">
+      <h2>연간 유동비 지출</h2>
+      <span class="yr-total" id="varChartTotal"></span>
+      <span class="hint" id="varChartHint"></span>
+    </div>
+    <div class="chart-body" id="varChart"></div>
   </section>
 
   <section class="card cv-bank" id="bankChartCard">
@@ -7459,6 +7473,15 @@ $('#annual').addEventListener('click', ev=>{
   resetPanelFilters();   /* 달을 옮기면 상세 패널 필터는 초기화 */
   renderAll();
 });
+/* 현금 탭 연간 유동비 지출 — 달을 누르면 그 달로, 다시 누르면 전체로 (카드 탭 연간 그래프와 같은 방식) */
+$('#varChart') && $('#varChart').addEventListener('click', ev=>{
+  const g = ev.target.closest('[data-month]'); if (!g) return;
+  const m = g.dataset.month;
+  F.month = (F.month === m) ? 'all' : m;
+  F.monthUser = true;
+  resetPanelFilters();
+  renderAll();
+});
 /* 카드사 칩 — 위 필터 카드와 상세 내역 패널 두 곳에서 같은 상태를 바꿉니다 */
 function applyCardChip(c){
   if (!c){ F.cards = []; }               // '전체' 칩
@@ -7822,6 +7845,7 @@ window.addEventListener('resize', ()=>{
   rsz = setTimeout(()=>{
     const rows = activeFiltered(), sum = summarize(rows);
     renderBars(rows, sum); renderTrend(rows, sum); renderAnnual();
+    renderBankVarChart();
   }, 160);
 });
 
@@ -12513,7 +12537,8 @@ function bankItemMemo(month, account, item){
 const JUMP_SETS = {
   card: [['summaryCard', '요약'], ['mileCard', '마일리지'], ['annualCard', '연간'], ['trendCard', '일자별'],
          ['cardChartCard', '카드사/분류'], ['detailCard', '내역']],
-  bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankPlanCard', '지출계획'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
+  bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankPlanCard', '지출계획'],
+         ['bankVarChartCard', '유동비'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
   settle: [['settleSummary', '요약'], ['settleCard', '정산표'], ['settleAnnualCard', '연간'], ['settleCatCard', '분류']],
   stock: [['stkPaneSummary', '요약'], ['stkPaneMy', '내 계좌'], ['stkPaneParent', '부모님'], ['stkPaneIdx', '지수/관심']],
   /* 러닝 탭 패널 바로가기 — 상단 제목줄(스크롤해도 위에 붙는 줄)에서 각 패널로 (2026-11-30 요청) */
@@ -12629,6 +12654,7 @@ function renderBank(){
   renderBankSummary();
   renderBankItems();
   renderBankPlan();     /* 월급 기준 지출계획 (2026-12-02) — 달과 상관없이 늘 같은 계획 */
+  renderBankVarChart(); /* 연간 유동비 지출 (2026-12-03) — 유동비 항목의 달별 실행 */
   renderBankCharts();
   renderBankDetail();
   renderScSelSum();
@@ -13090,6 +13116,202 @@ function renderBankPlan(){
     '<tbody><tr><td class="nm">전체 총액</td>' + planNumCell(gPlan, 'pl') + planNumCell(gExec, 'ex') +
     planNumCell(dfG, 'df', planDiffCls(dfG), true) + '</tr></tbody></table></div>';
   body.innerHTML = html;
+}
+/* ============================================================
+   현금 탭 — 연간 유동비 지출 (2026-12-03 사용자 요청)
+   · 위 '월급 기준 지출계획'에서 하이라이트를 '유동비'로 고른 항목들의
+     달마다 실행 금액(표 3열 '실행'과 같은 규칙)을 1~12월로 그립니다.
+   · 양식은 카드 탭 '연간 사용액'과 같게 — 점·값 라벨·월 터치 툴팁·아래 읽기줄.
+   ============================================================ */
+function planVarPreset(){
+  const list = planPresets();
+  return list.find(p=> String(p.label || '').replace(/\s+/g, '') === '유동비') ||
+         list.find(p=> p.id === 'pvar') || null;
+}
+/* 한 달(mo) 기준 계획 항목별 실행 금액 — planExecMap 과 같은 규칙을 달마다 계산합니다 */
+function planExecMonthFor(mo, items){
+  const out = {};
+  const add = (id, v)=>{ if (id) out[id] = (out[id] || 0) + v; };
+  const cardItems = items.filter(x=> planSecOf(x) !== 'cash');
+  if (cardItems.length){
+    const cats = new Map();
+    S.rows.forEach(r=>{
+      if (!r || isExc(r)) return;
+      if (!monthInSel(r.month, mo)) return;
+      const c = String(r.category || '').trim() || '기타';
+      cats.set(c, (cats.get(c) || 0) + (+r.amount || 0));
+    });
+    cats.forEach((v, c)=>{ const id = planResolveName(c, cardItems); if (id) add(id, v); });
+  }
+  const cashItems = items.filter(x=> planSecOf(x) !== 'card');
+  if (cashItems.length){
+    const bmap = new Map();
+    bankRowsAll(mo).forEach(r=>{
+      if (!r || isKpiExcludedRow(r) || isCarryName(r.item)) return;
+      const it = String(r.item || '').trim(); if (!it) return;
+      const cur = bmap.get(it) || {net: 0, out: false};
+      cur.net += (+r.amount || 0);
+      if (r.amount < 0) cur.out = true;
+      bmap.set(it, cur);
+    });
+    bmap.forEach((v, it)=>{
+      if (!v.out) return;
+      const amt = -v.net;
+      if (amt <= 0) return;
+      const id = planResolveName(it, cashItems);
+      if (id) add(id, amt);
+    });
+  }
+  return out;
+}
+/* 그래프의 해 — 기간 필터를 따릅니다(연도 → 그 해, 한 달 → 그 달의 해, 전체 → 자료가 있는 마지막 해) */
+function planVarYear(){
+  if (isYearSel(F.month)) return +F.month;
+  if (isMonthSel(F.month)) return +String(F.month).slice(0, 4);
+  let y = 0;
+  S.rows.forEach(r=>{ const m = String((r && r.month) || ''); if (/^\d{4}-\d{2}$/.test(m)) y = Math.max(y, +m.slice(0, 4)); });
+  bankMonths().forEach(m=>{ y = Math.max(y, +String(m).slice(0, 4)); });
+  return y || (+S.ui.year || new Date().getFullYear());
+}
+function renderBankVarChart(){
+  const el = $('#varChart'); if (!el) return;
+  const totEl = $('#varChartTotal'), hintEl = $('#varChartHint');
+  const preset = planVarPreset();
+  const items = SALARY_PLAN.items.filter(x=> preset && planHlId(x.hl) === preset.id);
+  const spec = preset ? planHlSpec(preset.id) : null;
+  const color = (spec && spec.line) || '#22b573';
+  const year = planVarYear();
+  if (hintEl) hintEl.textContent = preset
+    ? year + '년 · ' + preset.label + ' ' + fmt(items.length) + '개 · 계획 월 ' +
+      shortKrw(items.reduce((s, x)=> s + (+x.amount || 0), 0)) + '원'
+    : '';
+  if (!items.length){
+    if (totEl) totEl.innerHTML = '';
+    el.innerHTML = annualEmptyBox(preset
+      ? '유동비로 고른 항목이 없습니다 — 위 지출계획에서 항목을 눌러 하이라이트를 유동비로 골라 주세요'
+      : '지출계획에 유동비 하이라이트가 없습니다 — 위 지출계획에서 ＋ 새 색으로 만들어 주세요');
+    return;
+  }
+  const months = [];
+  for (let i = 1; i <= 12; i++) months.push(year + '-' + String(i).padStart(2, '0'));
+  const vals = new Array(12).fill(0), cnt = new Array(12).fill(0), per = [];
+  months.forEach((mo, i)=>{
+    const ex = planExecMonthFor(mo, SALARY_PLAN.items);
+    const row = {};
+    items.forEach(it=>{ const v = Math.round(+ex[it.id] || 0); row[it.id] = v; vals[i] += v; });
+    per[i] = row;
+    let n = 0;
+    S.rows.forEach(r=>{ if (r && !isExc(r) && monthInSel(r.month, mo)) n++; });
+    bankRowsAll(mo).forEach(r=>{ if (r && !isKpiExcludedRow(r) && !isCarryName(r.item)) n++; });
+    cnt[i] = n;
+  });
+  const hasData = cnt.map(n=> n > 0);
+  const yearTotal = vals.reduce((a, b)=> a + b, 0);
+  if (totEl) totEl.innerHTML = hasData.some(Boolean) ? '총 <b>' + fmt(yearTotal) + '원</b>' : '';
+  const selIdx = (isMonthSel(F.month) && String(F.month).slice(0, 4) === String(year)) ? (+String(F.month).slice(5, 7)) - 1 : -1;
+
+  const W = Math.max(280, el.clientWidth || 640);
+  const smallW = W < 460;
+  const H = smallW ? 226 : 262;
+  const pad = {l: smallW ? 36 : 52, r: smallW ? 12 : 18, t: 28, b: 26};
+  const innerW = Math.max(60, W - pad.l - pad.r), innerH = H - pad.t - pad.b;
+  const xAt = i => pad.l + innerW * (i / 11);
+  const xbw = innerW / 11;
+
+  /* Y축은 그 해 최댓값에 맞춰 — 카드 탭 연간 그래프와 같은 4칸 눈금 */
+  let graphMax = 0;
+  vals.forEach(v=>{ if (v > graphMax) graphMax = v; });
+  const niceStep = (function(v){
+    const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
+    for (const st of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]){ if (v <= pow * st) return pow * st; }
+    return pow * 10;
+  })(Math.max(1, graphMax) * 1.1 / 4);
+  const niceMax = niceStep * 4;
+  const yAt = v => pad.t + innerH - (Math.min(v, niceMax) / niceMax) * innerH;
+
+  let readout = '';
+  if (selIdx >= 0 && selIdx < 12){
+    const parts = items.filter(it=> per[selIdx][it.id] > 0)
+      .sort((a, b)=> per[selIdx][b.id] - per[selIdx][a.id])
+      .map(it=> '<span class="it"><i class="dot" style="--c:' + color + '"></i>' + esc(it.name) +
+        ' <b>' + fmt(per[selIdx][it.id]) + '원</b></span>');
+    readout = '<span class="mo">' + (selIdx + 1) + '월</span>' +
+      (parts.length ? parts.join('') : '<span class="muted">유동비 지출이 없습니다</span>') +
+      '<span class="cnt">' + fmt(cnt[selIdx]) + '건</span>';
+  } else {
+    readout = '<span class="muted">월을 누르면 그 달 항목별 금액이 보입니다</span>';
+  }
+
+  let body = '';
+  if (!hasData.some(Boolean)){
+    body = annualEmptyBox(year + '년 내역이 없습니다');
+    readout = '';
+  } else {
+    const i0 = hasData.indexOf(true), i1 = 11 - hasData.slice().reverse().indexOf(true);
+    let svg = '<svg viewBox="0 0 ' + W.toFixed(0) + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="연간 유동비 지출 꺾은선 그래프" style="display:block;touch-action:pan-y;overflow:visible">';
+    svg += '<style>@keyframes vlineIn{from{opacity:0}to{opacity:1}}@keyframes vlineDot{from{opacity:0}to{opacity:1}}</style>';
+    for (let m = 0; m < 12; m++){
+      svg += '<line x1="' + xAt(m).toFixed(1) + '" y1="' + pad.t + '" x2="' + xAt(m).toFixed(1) + '" y2="' + (pad.t + innerH).toFixed(1) + '" stroke="#f5f7fb" stroke-width="1"/>';
+    }
+    for (let i = 0; i <= 4; i++){
+      const v = niceMax * i / 4, yy = yAt(v);
+      svg += '<line x1="' + pad.l + '" y1="' + yy.toFixed(1) + '" x2="' + (W - pad.r).toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="' + (i ? '#eef0f4' : '#e3e7ef') + '" stroke-width="1"/>';
+      svg += '<text x="' + (pad.l - 7) + '" y="' + (yy + 3.5).toFixed(1) + '" text-anchor="end" font-size="' + (smallW ? 9 : 10.5) + '" fill="#111827">' + shortKrw(v) + '</text>';
+    }
+    if (selIdx >= 0 && selIdx < 12){
+      const bw = Math.max(16, xbw * 0.78);
+      svg += '<rect x="' + (xAt(selIdx) - bw / 2).toFixed(1) + '" y="' + pad.t + '" width="' + bw.toFixed(1) + '" height="' + innerH.toFixed(1) + '" rx="6" fill="' + color + '" opacity=".07"/>';
+    }
+    /* 선 — 내역이 있는 첫 달 ~ 마지막 달 */
+    let d = 'M' + xAt(i0).toFixed(1) + ',' + yAt(vals[i0]).toFixed(1);
+    for (let i = i0 + 1; i <= i1; i++) d += ' L' + xAt(i).toFixed(1) + ',' + yAt(vals[i]).toFixed(1);
+    svg += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" style="animation:vlineIn .45s ease-out both"/>';
+    /* 점 — 값이 있는 달 + 지금 고른 달 */
+    for (let i = i0; i <= i1; i++){
+      const v = vals[i];
+      if (!v && i !== selIdx) continue;
+      const sel = i === selIdx;
+      svg += '<circle cx="' + xAt(i).toFixed(1) + '" cy="' + yAt(v).toFixed(1) + '" r="' + (3.1 + (sel ? 1.5 : 0)).toFixed(1) + '" fill="' + (sel ? color : '#fff') + '" stroke="' + color + '" stroke-width="2.2" style="animation:vlineDot .3s ease-out both"/>';
+    }
+    /* 점 위 금액 라벨 — 겹치면 위로 올리고, 자리가 없으면 건너뜁니다 */
+    const lfs = smallW ? 8.5 : 10;
+    const placed = [];
+    const putLabel = (cx, yBase, txt, fill)=>{
+      const w = String(txt).length * lfs * 0.56, h = lfs + 2;
+      const x0 = Math.max(2, Math.min(W - w - 2, cx - w / 2));
+      const clash = yy => placed.some(r=> !(x0 + w < r.x0 || x0 > r.x1 || (yy + 1) < r.y0 || (yy - lfs) > r.y1));
+      let yy = yBase;
+      for (let k = 0; k < 3 && clash(yy); k++) yy -= h + 1;
+      if (clash(yy)) return '';
+      if (yy < lfs + 1) return '';
+      placed.push({x0: x0, x1: x0 + w, y0: yy - lfs, y1: yy + 1});
+      return '<text x="' + (x0 + w / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" text-anchor="middle" font-size="' + lfs + '" font-weight="700" fill="' + fill + '" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">' + shortKrw(txt) + '</text>';
+    };
+    for (let i = i0; i <= i1; i++){
+      if (!(vals[i] > 0)) continue;
+      svg += putLabel(xAt(i), yAt(vals[i]) - 8, vals[i], i === selIdx ? color : '#111827');
+    }
+    /* 달 이름 — 내역 구간 밖은 살짝 가는 굵기로 */
+    for (let m = 0; m < 12; m++){
+      const on = m === selIdx, outside = (m < i0 || m > i1);
+      svg += '<text x="' + xAt(m).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="' + (smallW ? 9 : 10.5) + '" font-weight="' + (on ? 700 : (outside ? 500 : 600)) + '" fill="' + (on ? color : '#111827') + '">' + (m + 1) + '월</text>';
+    }
+    /* 달별 터치·클릭 영역 (툴팁에 항목별 금액) */
+    for (let m = 0; m < 12; m++){
+      const x0 = m === 0 ? 0 : xAt(m) - xbw / 2;
+      const x1 = m === 11 ? W : xAt(m) + xbw / 2;
+      const ttl = year + '년 ' + (m + 1) + '월 · ' + preset.label + ' ' + fmt(vals[m]) + '원' +
+        (cnt[m] ? ' · ' + fmt(cnt[m]) + '건' : ' · 내역 없음') +
+        items.filter(it=> per[m][it.id] > 0).sort((a, b)=> per[m][b.id] - per[m][a.id])
+          .map(it=> ' · ' + it.name + ' ' + fmt(per[m][it.id]) + '원').join('');
+      svg += '<g data-month="' + year + '-' + String(m + 1).padStart(2, '0') + '" style="cursor:pointer">' +
+        '<rect x="' + x0.toFixed(1) + '" y="' + pad.t + '" width="' + (x1 - x0).toFixed(1) + '" height="' + (H - pad.t - 2).toFixed(1) + '" fill="transparent"/>' +
+        '<title>' + esc(ttl) + '</title></g>';
+    }
+    svg += '</svg>';
+    body = svg;
+  }
+  el.innerHTML = body + (readout ? '<div class="aline-readout">' + readout + '</div>' : '');
 }
 function planFocus(id){
   setTimeout(()=>{
