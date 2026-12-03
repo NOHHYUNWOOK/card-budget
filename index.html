@@ -406,6 +406,51 @@ button.lim-item:active{transform:scale(.99)}
 .empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6}
 .empty b{color:var(--ink2)}
 
+/* ---------- 🏆 이달의 카드사용 Top10 (2026-12-03 사용자 요청) ----------
+   카드 탭 '상세 내역' 바로 위 패널 — 지금 고른 기간의 결제를 금액 큰 순서로 10건.
+   모바일 390px에서도 글자가 겹치거나 카드 밖으로 넘치지 않도록 가운데 칸만
+   줄어들게(minmax(0,1fr)) 잡고, 가맹점·비고는 말줄임합니다. */
+.top-card .card-head{padding-bottom:0}
+.top-sum{margin-left:auto;display:inline-flex;align-items:baseline;gap:6px;
+  font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.top-sum b{font-size:13px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.top-sum .rt{color:#1d4ed8;font-weight:750}
+.top-list{list-style:none;margin:0;padding:2px 16px 10px;display:grid;grid-template-columns:minmax(0,1fr)}
+.top-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:9px;
+  padding:6px 0;border-bottom:1px solid var(--line2);min-width:0;cursor:pointer;border-radius:8px}
+.top-row:last-child{border-bottom:0}
+.top-row:hover{background:#fafbfd}
+.top-row:focus-visible{outline:2px solid #b9cdf7;outline-offset:1px}
+.rk{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex:none;
+  font-size:11.5px;font-weight:800;color:#6b7280;background:#f1f3f7;font-variant-numeric:tabular-nums}
+.top-row:nth-child(1) .rk{background:#fff3d4;color:#a16207}
+.top-row:nth-child(2) .rk{background:#eef1f6;color:#5b6472}
+.top-row:nth-child(3) .rk{background:#fbeade;color:#9a5b2a}
+.tp-tx{min-width:0}
+.tp-nm{display:block;font-size:13.5px;font-weight:700;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-l2{display:flex;align-items:center;gap:5px;margin-top:1px;min-width:0;
+  font-size:11.5px;font-weight:600;color:var(--muted)}
+.tp-l2 .dot{width:7px;height:7px;border-radius:3px;flex:none}
+.tp-l2 .cd{flex:none;white-space:nowrap}
+.tp-l2 .sp{flex:none;color:#cbd2dd}
+.tp-l2 .dt{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tp-l2 .cat{flex:none;white-space:nowrap;background:#f3f5f9;border-radius:999px;padding:0 6px;color:#4b5563;font-size:11px}
+.tp-l2 .mm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:#a3aab8}
+.tp-am{font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;
+  text-align:right;letter-spacing:-.01em}
+.tp-am small{font-size:11px;font-weight:700;color:var(--muted);margin-left:1px}
+.top-empty{padding:24px 0 20px;text-align:center;color:var(--muted);font-size:12.5px;font-weight:600}
+/* 넓은 화면에서는 1~5위 왼쪽 · 6~10위 오른쪽 두 줄로 나눠 세로로 길어지지 않게 합니다 */
+@media (min-width:900px){
+  .top-list{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(5,auto);
+    grid-auto-flow:column;column-gap:26px;padding-bottom:8px}
+  .top-row:nth-child(5){border-bottom:0}
+}
+/* 상세 내역에서 그 거래로 내려갔을 때 잠깐 반짝임 */
+@keyframes rowFlash{0%{background:#fff5cf}100%{background:transparent}}
+.rowflash{animation:rowFlash 1.7s ease-out}
+
 /* ---------- table ---------- */
 /* overflow:hidden 은 스크롤 컨테이너가 되어 안쪽 sticky 를 페이지 스크롤에 붙지 않게 합니다.
    clip 은 스크롤 상자를 만들지 않으면서 같은 모서리 자르기를 하므로 틀고정에 씁니다 (2026-11-26). */
@@ -2648,6 +2693,16 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
         <div class="legend" id="donutLegend"></div>
       </div>
     </div>
+  </section>
+
+  <!-- 🏆 이달의 카드사용 Top10 — 상세 내역 바로 위 (2026-12-03 사용자 요청) -->
+  <section class="card top-card cv-card" id="topCard" aria-label="이달의 카드사용 Top10">
+    <div class="card-head">
+      <h2>이달의 카드사용 Top10</h2>
+      <span class="tm-chip" id="topPeriod"></span>
+      <span class="top-sum" id="topSum"></span>
+    </div>
+    <ol class="top-list" id="topList"></ol>
   </section>
 
   <section class="card table-card cv-card" id="detailCard">
@@ -5891,6 +5946,78 @@ function renderDetailSum(rows){
     (excN ? '<span class="excn" title="결제예정 미반영으로 뺀 거래">미반영 '+fmt(excN)+'건 제외</span>' : '');
   box.classList.remove('hidden');
 }
+/* ============================================================
+   🏆 이달의 카드사용 Top10 (2026-12-03 사용자 요청)
+   지금 고른 기간(F.month)의 카드 결제 내역을 결제금액 큰 순서로 10건 보여 줍니다.
+   · 결제예정 미반영(excluded) · 취소(음수) · 0원은 빼고, 금액이 같으면 날짜가 최근인 거래를 위로.
+   · 기간(월·연도·전체)만 따르고, 아래 상세 내역의 카드사·분류·검색 필터에는 흔들리지 않습니다.
+   · 행을 누르면 상세 내역에서 그 거래로 내려가 잠깐 반짝입니다.
+   ============================================================ */
+function top10Rows(){
+  return S.rows.filter(r=> monthInSel(r.month, F.month) && !isExc(r) && (+r.amount || 0) > 0)
+    .sort((a,b)=> (b.amount - a.amount) || (a.date === b.date ? 0 : (a.date < b.date ? 1 : -1)));
+}
+function renderTop10(){
+  const card = $('#topCard'), list = $('#topList'), perEl = $('#topPeriod'), sumEl = $('#topSum');
+  if (!card || !list) return;
+  card.classList.toggle('hidden', !S.rows.length);
+  const allPeriod = !F.month || F.month === 'all';
+  if (perEl) perEl.textContent = allPeriod ? '전체' : periodLabel(F.month);
+  const pool = top10Rows();
+  if (sumEl) sumEl.innerHTML = '';
+  if (!pool.length){
+    list.innerHTML = '<li class="top-empty">' + (allPeriod ? '결제 내역이 없습니다' : periodLabel(F.month) + '에는 결제 내역이 없습니다') + '</li>';
+    return;
+  }
+  const top = pool.slice(0, 10);
+  const topSum = top.reduce((s,r)=> s + r.amount, 0);
+  const allSum = pool.reduce((s,r)=> s + r.amount, 0);
+  if (sumEl) sumEl.innerHTML = '<span>Top10 합계</span><b>' + fmt(topSum) + '원</b>' +
+    '<span class="rt" title="이 기간 결제 ' + fmt(pool.length) + '건 ' + fmt(allSum) + '원 중 상위 ' + fmt(top.length) + '건">사용액의 ' + (pct(topSum, allSum) >= 100 ? '100' : pct(topSum, allSum).toFixed(1)) + '%</span>';
+  list.innerHTML = top.map((r,i)=>{
+    const memo = String(r.memo || '').trim();
+    return '<li class="top-row" data-topid="' + esc(r.id) + '" tabindex="0" role="button" ' +
+      'title="' + esc((r.merchant || '') + (memo ? ' · ' + memo : '') + ' — 눌러서 상세 내역에서 보기') + '" ' +
+      'aria-label="' + (i+1) + '위 ' + esc(r.merchant || '가맹점 없음') + ' ' + fmt(r.amount) + '원 — 상세 내역에서 보기">' +
+      '<span class="rk">' + (i+1) + '</span>' +
+      '<span class="tp-tx"><span class="tp-nm">' + esc(r.merchant || '(가맹점 없음)') + '</span>' +
+        '<span class="tp-l2"><i class="dot" style="background:' + cardColor(r.card) + '"></i>' +
+        '<span class="cd">' + esc(shortCard(r.card)) + '</span><span class="sp">·</span>' +
+        '<span class="dt">' + esc(dMD(r.date)) + '</span><span class="sp">·</span>' +
+        '<span class="cat">' + esc(r.category || '미분류') + '</span>' +
+        (memo ? '<span class="sp">·</span><span class="mm" title="' + esc(memo) + '">' + esc(memo) + '</span>' : '') +
+        '</span></span>' +
+      '<span class="tp-am">' + fmt(r.amount) + '<small>원</small></span>' +
+      '</li>';
+  }).join('');
+}
+/* Top10 행을 누르면 아래 상세 내역의 그 거래로 이동 — 표에 안 보이던 거래면 묶음(20건)을 늘려 보여 줍니다 */
+function top10Goto(id){
+  const sorted = sortRows(filteredRows());
+  const idx = sorted.findIndex(r=> r.id === id);
+  if (idx < 0){ toast('상세 내역 필터에 없는 거래입니다 — 아래 필터를 풀어 주세요', 3200); return; }
+  if ((S.ui.limit || 20) < idx + 1){ S.ui.limit = Math.ceil((idx + 1) / 20) * 20; renderAll(); }
+  const tr = document.querySelector('#tbody tr[data-id="' + id + '"]');
+  if (!tr) return;
+  const y = Math.max(0, tr.getBoundingClientRect().top + window.scrollY - hdrH() - 120);
+  try { window.scrollTo({top: y, behavior: 'smooth'}); } catch(e){ window.scrollTo(0, y); }
+  tr.classList.remove('rowflash');
+  void tr.offsetWidth;
+  tr.classList.add('rowflash');
+  setTimeout(()=> tr.classList.remove('rowflash'), 1800);
+}
+document.addEventListener('click', ev=>{
+  const li = ev.target.closest && ev.target.closest('#topList [data-topid]');
+  if (!li) return;
+  top10Goto(li.dataset.topid);
+});
+document.addEventListener('keydown', ev=>{
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const li = ev.target.closest && ev.target.closest('#topList [data-topid]');
+  if (!li) return;
+  ev.preventDefault();
+  top10Goto(li.dataset.topid);
+});
 function renderTable(rows, sum){
   const tbody = $('#tbody');
   renderDetailSum(rows);
@@ -6596,6 +6723,7 @@ function renderAll(){
   if (showTrend) renderTrend(act, sum);
   renderMileage();
   renderTable(rows, sum);      /* 목록에는 미반영 거래도 그대로 보입니다(홈리게) */
+  renderTop10();               /* 🏆 이달의 카드사용 Top10 — 상세 내역 바로 위 (2026-12-03) */
   updateModeUi();
   syncJumpNav();
   renderBank();
@@ -12536,7 +12664,7 @@ function bankItemMemo(month, account, item){
 /* ---------------- 뷰 전환 ---------------- */
 const JUMP_SETS = {
   card: [['summaryCard', '요약'], ['mileCard', '마일리지'], ['annualCard', '연간'], ['trendCard', '일자별'],
-         ['cardChartCard', '카드사/분류'], ['detailCard', '내역']],
+         ['cardChartCard', '카드사/분류'], ['topCard', 'Top10'], ['detailCard', '내역']],
   bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankPlanCard', '지출계획'],
          ['bankVarChartCard', '유동비'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
   settle: [['settleSummary', '요약'], ['settleCard', '정산표'], ['settleAnnualCard', '연간'], ['settleCatCard', '분류']],
