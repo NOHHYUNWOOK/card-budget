@@ -8,17 +8,18 @@
 <meta name="theme-color" content="#f4f5f7">
 <meta name="color-scheme" content="light">
 <meta http-equiv="cache-control" content="no-cache, must-revalidate">
-<!-- 홈 화면에 추가(안드로이드 크롬 · 아이폰 사파리) -->
+<!-- 홈 화면에 추가(안드로이드 크롬 · 아이폰 사파리) — 주소창 없이 앱처럼 실행 (2026-12-05) -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Finance">
 <meta name="application-name" content="Finance">
-<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
-<link rel="shortcut icon" type="image/svg+xml" href="icons/icon.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
-<link rel="mask-icon" href="icons/icon.svg" color="#2f6fed">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="shortcut icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+<link rel="mask-icon" href="./icons/icon.svg" color="#2f6fed">
+<link rel="manifest" href="./manifest.webmanifest">
 <style>
 :root{
   --bg:#f4f5f7; --card:#ffffff; --ink:#111827; --ink2:#4b5563; --muted:#8b93a1;
@@ -19574,6 +19575,14 @@ function ibBind(){
   lockApply();   /* 잠금이 켜져 있으면 폰·PC 모두 잠금 화면을 유지 (2026-11-26) */
   window.__dashboardReady = true;
 })();
+
+/* 홈 화면 설치(PWA) — 안드로이드 크롬이 '앱 설치'로 인식하도록 서비스 워커만 등록합니다.
+   sw.js는 캐시도, fetch 가로채기도 하지 않아 데이터 동기화·지문 잠금에 영향이 없습니다. (2026-12-05) */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () { /* 등록 실패해도 앱은 그대로 동작 */ });
+  });
+}
 </script>
 </body>
 </html>
