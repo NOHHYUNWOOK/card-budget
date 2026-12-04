@@ -568,8 +568,36 @@ button.lim-item:active{transform:scale(.99)}
 /* 넓은 화면 — 네 버튼이 화면 끝까지 늘어나면 지나치게 길어지므로 760px 안에서 나눠 가집니다 */
 @media (min-width:640px){ .qcards{max-width:760px} }
 /* ---------- detail panel filters (카드사 버튼 · 분류 칩: 이름만) ---------- */
-.detail-search{padding:10px 16px 9px}
-.detail-search .searchwrap{flex:none;min-width:0}
+/* ---------- 상세 내역 필터: 검색 + 기간(시작일~종료일) 조회 (2026-12-04 사용자 요청) ----------
+   PC(640px 이상)에서는 검색창을 패널 폭의 절반으로 줄이고 그 오른쪽에 기간 칸을 나란히 둡니다.
+   폰에서는 검색창과 기간이 각각 한 줄씩 쌓이고, 기간 칸 두 개가 그 줄의 폭을 반씩 나눠 가집니다. */
+.detail-search{padding:10px 16px 9px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.detail-search .searchwrap{flex:0 0 100%;width:100%;min-width:0}
+.daterange{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;flex-wrap:wrap}
+.daterange .dr-lbl{font-size:11.5px;font-weight:750;color:var(--ink2);flex:none;letter-spacing:-.01em}
+.daterange .dr-tilde{font-size:12px;font-weight:800;color:#9aa3b2;flex:none}
+.daterange input[type=date]{flex:0 1 152px;width:152px;min-width:116px;border:1px solid var(--line);border-radius:11px;
+  background:#fafbfd;padding:8px 9px;font-size:13px;font-weight:650;color:var(--ink);font-family:inherit;outline:none;transition:.15s}
+.daterange input[type=date]:focus{border-color:#b9cdf7;background:#fff;box-shadow:0 0 0 3px var(--accent-soft)}
+.daterange .dr-clear{border:1px solid #f0cfd3;background:#fff7f7;color:#b42318;border-radius:999px;padding:6px 10px;
+  font:inherit;font-size:11.5px;font-weight:750;flex:none;min-height:30px;cursor:pointer}
+.daterange .dr-clear:hover{border-color:#e7b0b8;background:#ffeeef}
+.daterange .dr-clear[hidden]{display:none}
+.daterange .dr-clear .dr-x{margin-left:2px}
+@media (min-width:640px){
+  .detail-search .searchwrap{flex:0 0 calc(50% - 5px);width:calc(50% - 5px)}
+}
+@media (max-width:400px){
+  /* 폴드 커버(344px)처럼 아주 좁은 폰 — '기간' 글자를 빼서 날짜 칸이 '2026. 12. 01' 을 다 보여 주게 */
+  .daterange .dr-lbl{display:none}
+  .daterange .dr-clear .dr-x{display:none}
+}
+@media (max-width:639px){
+  .detail-search .daterange{flex:1 1 100%}
+  .daterange .dr-lbl{font-size:11px}
+  .daterange .dr-clear{margin-left:auto}
+  .daterange input[type=date]{flex:1 1 0;width:auto;min-width:126px;font-size:12px;padding:7px 6px}
+}
 .detail-filters{padding:0 16px 10px;display:flex;flex-direction:column;gap:7px}
 .detail-filters .chips{gap:5px}
 .detail-filters .chip{padding:4px 10px;font-size:12px}
@@ -1429,6 +1457,11 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
   #bankDetailCard .detail-search .searchwrap{flex:1 1 100%}
   .sortseg{flex:1 1 100%}
   .sortseg button{flex:1 1 0;min-height:34px;font-size:12.5px}
+}
+/* 현금 상세 내역도 검색창 절반 + 기간 조회 — ID 선택자라 위 규칙보다 뒤에 두어야 이깁니다 (2026-12-04) */
+#bankDetailCard .detail-search .searchwrap{flex:0 0 100%;width:100%;min-width:0}
+@media (min-width:640px){
+  #bankDetailCard .detail-search .searchwrap{flex:0 0 calc(50% - 5px);width:calc(50% - 5px)}
 }
 
 /* --- 계좌별 정산 요약 표 --- */
@@ -2775,6 +2808,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
         <span class="ico">🔍</span>
         <input id="search" type="search" placeholder="가맹점 · 비고 검색" autocomplete="off" aria-label="가맹점 · 비고 검색">
       </div>
+      <div class="daterange" id="cardRange" role="group" aria-label="사용 기간으로 조회 — 시작일부터 종료일까지의 내역만 보기">
+        <span class="dr-lbl">기간</span>
+        <input type="date" id="cardFrom" aria-label="시작일" title="이 날부터 (비우면 처음부터)">
+        <span class="dr-tilde">~</span>
+        <input type="date" id="cardTo" aria-label="종료일" title="이 날까지 (비우면 끝까지)">
+        <button type="button" class="dr-clear" id="cardRangeClear" hidden aria-label="기간 지우기"><span aria-hidden="true">✕</span><span class="dr-x">기간</span></button>
+      </div>
     </div>
     <div class="detail-filters" id="detailFilters">
       <div class="chips" id="catChipsDetail"></div>
@@ -2896,6 +2936,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <div class="searchwrap">
         <span class="ico">🔍</span>
         <input id="bankSearch" type="search" placeholder="항목 · 내용 · 메모 검색" autocomplete="off" aria-label="항목 · 내용 · 메모 검색">
+      </div>
+      <div class="daterange" id="bankRange" role="group" aria-label="사용 기간으로 조회 — 시작일부터 종료일까지의 내역만 보기">
+        <span class="dr-lbl">기간</span>
+        <input type="date" id="bankFrom" aria-label="시작일" title="이 날부터 (비우면 처음부터)">
+        <span class="dr-tilde">~</span>
+        <input type="date" id="bankTo" aria-label="종료일" title="이 날까지 (비우면 끝까지)">
+        <button type="button" class="dr-clear" id="bankRangeClear" hidden aria-label="기간 지우기"><span aria-hidden="true">✕</span><span class="dr-x">기간</span></button>
       </div>
       <div class="sortseg" id="bankSortSeg" role="group" aria-label="날짜 정렬">
         <button type="button" data-bsortbtn="desc" title="최신 날짜가 위로">날짜 ↓ 최신</button>
@@ -3545,7 +3592,7 @@ function seedState(){
   };
 }
 let S = seedState();
-let F = { month:'all', monthUser:false, cards:[], categories:[], q:'', date:null, hl:'' };
+let F = { month:'all', monthUser:false, cards:[], categories:[], q:'', date:null, from:null, to:null, hl:'' };
 /* 상단 '다른 월 ▾' 팝오버 상태 */
 let monthPickOpen = false, monthPickYear = null;
 
@@ -3909,14 +3956,25 @@ function availableCards(){
 function catMeta(name){
   return S.categories.find(c=>c.name===name) || {name, color:'#cbd5e1'};
 }
+/* 기간(from·to)은 거래일이 그 사이에 있는지로 거릅니다 — 시작일만 있으면 그날 이후,
+   종료일만 있으면 그날 이전, 둘 다 있으면 그 사이(경계 포함). 상세 내역 목록·합계에만 걸고
+   연간·추이 그래프는 ignoreRange 로 피해 갑니다(그래프는 기간 전체를 그대로 보여 줍니다). */
 function filteredRows(opts){
   const o = opts || {};
   const q = F.q.trim().toLowerCase();
+  const rFrom = (!o.ignoreRange && F.from) ? String(F.from).slice(0,10) : '';
+  const rTo = (!o.ignoreRange && F.to) ? String(F.to).slice(0,10) : '';
   return S.rows.filter(r=>{
     if (!o.ignoreMonth && !monthInSel(r.month, F.month)) return false;
     if (!o.ignoreCards && F.cards.length && F.cards.indexOf(r.card) < 0) return false;
     if (!o.ignoreCats && F.categories.length && F.categories.indexOf(r.category) < 0) return false;
     if (!o.ignoreDate && F.date && r.date !== F.date) return false;
+    if (rFrom || rTo){
+      const d = String(r.date || '').slice(0,10);
+      if (!d) return false;
+      if (rFrom && d < rFrom) return false;
+      if (rTo && d > rTo) return false;
+    }
     if (!o.ignoreHl && F.hl && (r.highlight || '') !== F.hl) return false;
     if (q){
       const hay = ((r.merchant||'') + ' ' + (r.memo||'') + ' ' + (r.card||'')).toLowerCase();
@@ -4159,6 +4217,7 @@ function renderFilters(){
   F.categories.forEach(c=> tags.push('<span class="tag">분류 <b>'+esc(c)+'</b></span>'));
   if (F.hl) tags.push('<span class="tag">하이라이트 <b>'+esc(hlLabel(F.hl))+'</b></span>');
   if (F.date) tags.push('<span class="tag">날짜 <b>'+dFull(F.date)+'</b></span>');
+  if (F.from || F.to) tags.push('<span class="tag">기간 <b>'+rangeTxt(F.from, F.to)+'</b></span>');
   if (F.q) tags.push('<span class="tag">검색 <b>'+esc(F.q)+'</b></span>');
   $('#activeBar').innerHTML = tags.length
     ? tags.join('') + '<button class="clear" id="clearFilters">모두 지우기</button>'
@@ -4274,8 +4333,9 @@ function applyMonthSel(sel){
 /* 달을 옮길 때 상세 패널 필터를 모두 지웁니다 — 카드사·분류·계좌·구분·하이라이트 색·검색어 (2026-11-24) */
 function resetPanelFilters(){
   SCSEL.clear();
-  F.cards = []; F.categories = []; F.q = ''; F.hl = ''; F.date = null;
+  F.cards = []; F.categories = []; F.q = ''; F.hl = ''; F.date = null; F.from = null; F.to = null;
   BANK.ui.account = ''; BANK.ui.dir = ''; BANK.ui.q = ''; BANK.ui.hl = ''; BANK.ui.item = '';
+  BANK.ui.from = ''; BANK.ui.to = '';
   S.ui.limit = 20;
   limitEdit = null; scEdit = null; bRowEdit = null;
   const s1 = $('#search'); if (s1) s1.value = '';
@@ -5268,7 +5328,7 @@ function toggleAnnualSeries(key){
 function setAllAnnualSeries(off){
   const years = annualYears();
   const year = (+S.ui.year && years.indexOf(+S.ui.year) >= 0) ? +S.ui.year : years[years.length-1];
-  const rows = activeFiltered({ignoreMonth:true}).filter(r=> String(r.month||'').slice(0,4) === String(year));
+  const rows = activeFiltered({ignoreMonth:true, ignoreRange:true}).filter(r=> String(r.month||'').slice(0,4) === String(year));
   const series = annualSeries(rows);
   S.ui.annualOff = off ? series.map(s=> s.key) : [];
   saveState();
@@ -5287,7 +5347,7 @@ let annualMile = false;
 
 /* 카드사 필터 줄 — 이 해 내역이 있는 카드사 + 마일리지 버튼 */
 function annualCardChipsHtml(year){
-  const yearRows = filteredRows({ignoreCards:true, ignoreMonth:true})
+  const yearRows = filteredRows({ignoreCards:true, ignoreMonth:true, ignoreRange:true})
     .filter(r=> String(r.month||'').slice(0,4) === String(year));
   const known = Array.from(new Set(yearRows.map(r=> r.card).concat(F.cards))).filter(c=> c && !isCardHidden(c));
   const list = sortCards(known);
@@ -5451,7 +5511,7 @@ function renderAnnual(){
 
   if (annualMile){ renderAnnualMileage(year); return; }
 
-  const rows = activeFiltered({ignoreMonth:true}).filter(r=> String(r.month||'').slice(0,4) === String(year));
+  const rows = activeFiltered({ignoreMonth:true, ignoreRange:true}).filter(r=> String(r.month||'').slice(0,4) === String(year));
   const series = annualSeries(rows);
   const cnt = new Array(12).fill(0);
   rows.forEach(r=>{
@@ -5685,7 +5745,7 @@ function renderTrend(rows, sum){
   const peakHint = $('#peakHint');
   const monthEl = $('#trendMonth');
   // 날짜 필터로 표가 한 날짜만 보여도 추이 그래프는 그 달 사용기간 전체를 그대로 보여 줍니다.
-  const src = activeFiltered({ignoreDate:true});
+  const src = activeFiltered({ignoreDate:true, ignoreRange:true});
   const dm = trendMonthOf(src);
   if (!dm){
     el.innerHTML = '<div class="empty">내역이 없습니다</div>';
@@ -5874,6 +5934,7 @@ function renderTrend(rows, sum){
     if (!cnts[off]) return;
     const ds = dateOf(off);
     F.date = (F.date === ds) ? null : ds;
+    if (F.date){ F.from = null; F.to = null; }   /* 하루를 고르면 기간 조회는 풀립니다 */
     renderAll();
     if (F.date) toast(dFull(F.date) + ' 내역만 표시');
   });
@@ -6186,6 +6247,7 @@ function renderTable(rows, sum){
   if (F.cards.length && !quickOne) fbits.push('카드 ' + F.cards.map(shortCard).join('·'));
   if (F.categories.length) fbits.push('분류 ' + F.categories.join('·'));
   if (F.date) fbits.push(dMD(F.date));
+  if (F.from || F.to) fbits.push('기간 ' + rangeTxt(F.from, F.to));
   if (F.q) fbits.push('검색 ' + F.q);
   // 금액 합계·건수는 필터 칩 아래 합계 줄(#detailSum)이 맡고, 헤더 힌트는 어떤 필터인지까지만 적습니다.
   $('#tableHint').textContent = fbits.length ? fbits.join(' · ') : '';
@@ -6805,6 +6867,7 @@ document.addEventListener('click', ev=>{
 });
 
 function renderAll(){
+  syncRangeInputs();
   renderFilters();
   renderLimits();
   const rows = filteredRows();
@@ -7040,9 +7103,11 @@ function dtlFilterCount(which){
   if (which === 'bank'){
     const u = BANK.ui || {};
     return (u.account ? 1 : 0) + (u.item ? 1 : 0) + (u.dir ? 1 : 0) + (u.hl ? 1 : 0) +
+      ((u.from || u.to) ? 1 : 0) +
       (String(u.q || '').trim() ? 1 : 0);
   }
   return (F.cards || []).length + (F.categories || []).length + (F.hl ? 1 : 0) +
+    ((F.from || F.to) ? 1 : 0) +
     (String(F.q || '').trim() ? 1 : 0);
 }
 function renderDtlTools(){
@@ -7803,6 +7868,79 @@ $('#activeBar').addEventListener('click', ev=>{
 $('#search').addEventListener('input', ev=>{
   F.q = ev.target.value; S.ui.limit = 20; renderAll();
 });
+
+/* ---------- 상세 내역 기간(시작일~종료일) 조회 (2026-12-04 사용자 요청) ----------
+   · 시작일만 · 종료일만 · 둘 다 모두 됩니다(그 날 포함). 비우면 그쪽은 제한 없음.
+   · 검색어·카드사·분류 필터와는 AND로 함께 걸립니다.
+   · 기간은 상세 목록과 그 위 합계 줄에만 걸리고, 연간·추이 그래프는 기간 전체를 그대로 보여 줍니다.
+   · 날짜 칸을 비우거나 '✕ 기간'을 누르면 원래대로 돌아옵니다. */
+function rangeTxt(from, to){
+  const f = from ? String(from).slice(0,10) : '';
+  const t = to ? String(to).slice(0,10) : '';
+  if (f && t) return (f === t) ? dMD(f) : dMD(f) + '~' + dMD(t);
+  if (f) return dMD(f) + ' 이후';
+  if (t) return dMD(t) + ' 이전';
+  return '';
+}
+/* 저장된 기간 값을 화면의 날짜 칸에 맞춥니다(다른 곳에서 필터가 초기화될 때도) */
+function syncRangeInputs(){
+  const set = (sel, val)=>{
+    const el = $(sel);
+    if (el && el.value !== (val || '')) el.value = val || '';
+  };
+  set('#cardFrom', F.from); set('#cardTo', F.to);
+  const c1 = $('#cardRangeClear'); if (c1) c1.hidden = !(F.from || F.to);
+  set('#bankFrom', BANK.ui.from); set('#bankTo', BANK.ui.to);
+  const c2 = $('#bankRangeClear'); if (c2) c2.hidden = !(BANK.ui.from || BANK.ui.to);
+}
+/* 날짜 칸 둘을 읽습니다 — 시작일이 종료일보다 늦으면 서로 바로잡습니다 */
+function readRange(fSel, tSel){
+  const f = $(fSel), t = $(tSel);
+  let from = (f && f.value) ? String(f.value).slice(0,10) : '';
+  let to   = (t && t.value) ? String(t.value).slice(0,10) : '';
+  if (from && to && from > to){
+    const swap = from; from = to; to = swap;
+    if (f) f.value = from; if (t) t.value = to;
+    toast('시작일이 종료일보다 늦어 서로 바꿨습니다');
+  }
+  return {from, to};
+}
+function cardRangeApply(){
+  const r = readRange('#cardFrom', '#cardTo');
+  F.from = r.from || null; F.to = r.to || null;
+  if (r.from || r.to) F.date = null;      /* 하루짜리 날짜 필터와 겹치지 않게 */
+  S.ui.limit = 20;
+  renderAll();
+}
+function bankRangeApply(){
+  const r = readRange('#bankFrom', '#bankTo');
+  BANK.ui.from = r.from; BANK.ui.to = r.to;
+  renderBankDetail();
+  renderDtlTools();
+}
+['#cardFrom', '#cardTo'].forEach(sel=>{
+  const el = $(sel); if (el) el.addEventListener('change', cardRangeApply);
+});
+['#bankFrom', '#bankTo'].forEach(sel=>{
+  const el = $(sel); if (el) el.addEventListener('change', bankRangeApply);
+});
+(function(){
+  const b = $('#cardRangeClear');
+  if (b) b.addEventListener('click', ()=>{
+    const f = $('#cardFrom'), t = $('#cardTo');
+    if (f) f.value = ''; if (t) t.value = '';
+    F.from = null; F.to = null; S.ui.limit = 20;
+    renderAll();
+  });
+  const b2 = $('#bankRangeClear');
+  if (b2) b2.addEventListener('click', ()=>{
+    const f = $('#bankFrom'), t = $('#bankTo');
+    if (f) f.value = ''; if (t) t.value = '';
+    BANK.ui.from = ''; BANK.ui.to = '';
+    renderBankDetail();
+    renderDtlTools();
+  });
+})();
 $('#donut').addEventListener('click', ev=>{
   const s = ev.target.closest('[data-cat]'); if(!s) return;
   toggleCategory(s.dataset.cat);
@@ -12256,7 +12394,7 @@ const SETTLE_CARD_ROWS = [
   {key: '기타', label: '기타', cats: ['기타']}
 ];
 const BANK_KEY = LS_KEY + '.bank';
-const BANK_EMPTY = () => ({v: 1, months: {}, moveNames: {}, moveNamesAt: '', ui: {account: '', dir: '', q: '', sumMode: '', series: null, syear: '', sort: 'desc'}});
+const BANK_EMPTY = () => ({v: 1, months: {}, moveNames: {}, moveNamesAt: '', ui: {account: '', dir: '', q: '', from: '', to: '', sumMode: '', series: null, syear: '', sort: 'desc'}});
 let BANK = BANK_EMPTY();
 let VIEW = 'card';                                  /* card | bank | settle */
 let scEdit = null;                                  /* 정산 요약 편집 {acc,item,field:'name'|'bud'|'act'|'new',dir} */
@@ -12276,7 +12414,7 @@ function bankLoad(){
     const raw = localStorage.getItem(BANK_KEY);
     if (raw){
       const p = JSON.parse(raw);
-      if (p && p.ui && typeof p.ui === 'object') BANK.ui = Object.assign({account: '', dir: '', q: '', sumMode: '', series: null, syear: '', sort: 'desc'}, p.ui);
+      if (p && p.ui && typeof p.ui === 'object') BANK.ui = Object.assign({account: '', dir: '', q: '', from: '', to: '', sumMode: '', series: null, syear: '', sort: 'desc'}, p.ui);
       /* 모으기 이체 2행의 바꾼 이름 — 계좌별 fill(채우기)·take(꺼내기). 옛 공통 형식은 두 계좌로 펼칩니다 */
       if (p && p.moveNames && typeof p.moveNames === 'object' && !Array.isArray(p.moveNames)){
         const mp = bankMoveNamesParse(p.moveNames, p.moveNamesAt);
@@ -14727,6 +14865,12 @@ function bankFilteredRows(month){
     if (BANK.ui.dir === 'in' && !(r.amount > 0)) return false;
     if (BANK.ui.dir === 'out' && !(r.amount < 0)) return false;
     if (BANK.ui.hl && (r.highlight || '') !== BANK.ui.hl) return false;
+    if (BANK.ui.from || BANK.ui.to){
+      const d = String(r.date || '').slice(0,10);
+      if (!d) return false;
+      if (BANK.ui.from && d < String(BANK.ui.from).slice(0,10)) return false;
+      if (BANK.ui.to && d > String(BANK.ui.to).slice(0,10)) return false;
+    }
     if (q){
       const hay = (r.item + ' ' + (r.name || '') + ' ' + (r.memo || '') + ' ' + r.account).toLowerCase();
       if (hay.indexOf(q) < 0) return false;
@@ -14971,6 +15115,7 @@ function bankCatBtnHtml(r){
 }
 function renderBankDetail(){
   const month = bankCurrentMonth();
+  syncRangeInputs();      /* 기간 칸·✕ 버튼을 지금 걸린 기간과 맞춥니다 (2026-12-04) */
   const yMode = bankYearMode();
   /* 폼 상태가 지워졌으면(달·탭 이동, 동기화 다시 받기) 열려 있던 추가 모달도 함께 닫습니다 (2026-11-28) */
   if (!bRowEdit){
@@ -14993,13 +15138,14 @@ function renderBankDetail(){
   const tbl = $('#bankTable');
   if (tbl) tbl.classList.toggle('nodate', !rows.some(r=> !!r.date));
   const sumBox = $('#bankSum');
+  const rangeOn = !!(BANK.ui.from || BANK.ui.to);   /* 기간으로 거른 합계는 잔액이 아니라 그 기간의 순액 */
   if (sumBox){
     let inc = 0, exp = 0;
     rows.forEach(r=>{ if (r.amount > 0) inc += r.amount; else exp -= r.amount; });
     sumBox.innerHTML = '<span class="lbl">합계</span>' +
       '<span class="lbl" style="color:#0f7a42">' + (yMode ? '연간 입금' : '입금') + '</span><span class="v" style="color:#0f7a42">' + (inc ? '+' + fmt(inc) : '0') + '<small>원</small></span>' +
       '<span class="lbl">출금</span><span class="v" style="color:#d92d20">' + (exp ? '−' + fmt(exp) : '0') + '<small>원</small></span>' +
-      '<span class="n">· <b>' + fmt(rows.length) + '</b>건 · ' + (yMode ? '순액 ' + fmt(inc - exp) + '원' : '잔액 ' + fmt(inc - exp) + '원') + '</span>';
+      '<span class="n">· <b>' + fmt(rows.length) + '</b>건 · ' + (yMode ? '순액 ' : (rangeOn ? '기간 순액 ' : '잔액 ')) + fmt(inc - exp) + '원</span>';
     sumBox.classList.toggle('hidden', !rows.length);
   }
   if (BEDITMODE){
@@ -15041,6 +15187,7 @@ function renderBankDetail(){
     if (BANK.ui.account) bits.push(BANK.ui.account);
     if (BANK.ui.dir) bits.push(BANK.ui.dir === 'in' ? '수입' : '지출');
     if (BANK.ui.q) bits.push('검색 ' + BANK.ui.q);
+    if (BANK.ui.from || BANK.ui.to) bits.push('기간 ' + rangeTxt(BANK.ui.from, BANK.ui.to));
     bits.push(BANK.ui.sort === 'asc' ? '날짜 ↑ 오래된순' : (BANK.ui.sort === 'manual' ? '끌어 정한 순서' : '날짜 ↓ 최신순'));
     hint.textContent = bits.join(' · ');
   }
