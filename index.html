@@ -177,6 +177,12 @@ body[data-view="card"] #btnAccCfg,body[data-view="settle"] #btnAccCfg{display:no
   .jumpnav{gap:3px}
   .jumpnav button{padding:5px 9px;font-size:12px}
 }
+/* 379px 이하(갤럭시 폴드 커버 344px 등) — 글자 크기는 그대로 두고 좌우 여백·간격만 줄여
+   바로가기 7개가 한 줄에 다 들어가게 합니다 (2026-12-04) */
+@media (max-width:379px){
+  .jumpnav{gap:2px}
+  .jumpnav button{padding:5px 8px}
+}
 /* 바로가기로 이동한 패널을 잠깐 표시 */
 .jumpflash{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 1px #b9cdf7!important;transition:box-shadow .25s}
 .card,main > section{scroll-margin-top:calc(var(--hdr,72px) + 12px)}
@@ -471,6 +477,16 @@ button.lim-item:active{transform:scale(.99)}
 /* 붙었을 때만 아래 경계를 드리웁니다 — 높이가 변하지 않도록 그림자로만 */
 .dtl-fix.stuck{box-shadow:0 1px 0 var(--line),0 10px 18px -12px rgba(16,24,40,.30)}
 .table-card thead th{top:calc(var(--hdr,72px) + var(--dtlH,0px));z-index:15;background:#fafbfd}
+/* 2026-12-04 — 상세 내역 머리 오른쪽 아이콘 버튼: 📷 캡처로 추가 · ＋ 직접 추가.
+   글자를 빼고 29px 정사각형으로 줄여 필터·📌 버튼과 같은 무게로 맞췄습니다. */
+.hdr-ico{display:inline-flex;align-items:center;justify-content:center;width:29px;height:29px;flex:none;padding:0;
+  border:1px solid #e2e7f0;background:#fff;border-radius:9px;font:inherit;font-size:14px;line-height:1;color:#4b5563;
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.hdr-ico:hover{border-color:#c3cddd;background:#f7f9fc;color:#374151}
+.hdr-ico:active{transform:scale(.97)}
+.hdr-ico.add{color:#1d4ed8;border-color:#b9cdf7;background:#eef4ff;font-size:16px;font-weight:800}
+.hdr-ico.add:hover{background:#e3edff;border-color:#9dbcf7;box-shadow:0 1px 6px -2px rgba(29,78,216,.35)}
+@media (max-width:639px){ .hdr-ico{width:30px;height:30px} }
 /* 2026-11-26 — 제목 옆 도구: 자물쇠 + 📌 틀고정 토글 + 필터 접기 */
 .dtl-tools{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:-4px}
 .dtlbtn{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:27px;padding:0 8px;
@@ -491,59 +507,30 @@ button.lim-item:active{transform:scale(.99)}
 .table-card.nopin .dtl-fix{position:static}
 .table-card.nopin .dtl-fix.stuck{box-shadow:none}
 .table-card.nopin thead th{position:static;top:auto}
-/* ---------- 상세 내역 카드사 빠른 필터 (2026-12-02) ----------
-   제목 아래 '2026년 12월' 줄 오른쪽에 삼성·우리·국민·현대 네 버튼을 둡니다.
+/* ---------- 상세 내역 카드사 빠른 필터 (2026-12-02 · 2026-12-04 개편) ----------
+   '2026년 12월' 기간 글자는 뺐습니다(상단 고정 바의 달 버튼이 이미 보여 줌).
+   그만큼 남는 가로 폭을 네 버튼이 고르게 나눠 가져 누르기 편하게 키웠습니다.
    .dtl-fix 안에 있으므로 표를 스크롤해도 상단 바 아래에 계속 붙어 있습니다. */
-.dtl-quick{display:flex;align-items:center;gap:8px;padding:0 16px 9px;min-width:0}
+.dtl-quick{display:flex;align-items:center;padding:0 16px 10px;min-width:0}
 .dtl-quick[hidden]{display:none}
-.dtl-quick .dqp{font-size:11.5px;font-weight:650;color:var(--muted);white-space:nowrap;flex:none;
-  letter-spacing:-.01em;max-width:42%;overflow:hidden;text-overflow:ellipsis}
-.qcards{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;
-  scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch}
-.qcards::-webkit-scrollbar{display:none}
-.qcards .qc{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;flex:none;
+.qcards{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}
+.qcards .qc{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1 1 0;min-width:0;
+  height:32px;padding:0 10px;
   border:1px solid #e2e7f0;border-radius:999px;background:#fff;color:#5b6472;
-  font:inherit;font-size:11.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;cursor:pointer;
+  font:inherit;font-size:13px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;cursor:pointer;
   transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
-.qcards .qc .dot{width:6px;height:6px;border-radius:50%;background:var(--qcc,#8b93a1);flex:none}
+.qcards .qc .dot{width:7px;height:7px;border-radius:50%;background:var(--qcc,#8b93a1);flex:none}
 .qcards .qc:hover{border-color:#c9d3e2;background:#f8fafd}
-.qcards .qc:active{transform:scale(.97)}
+.qcards .qc:active{transform:scale(.98)}
 .qcards .qc.on{background:var(--qcb,#eef2f8);border-color:var(--qcc,#94a3b8);color:var(--qcc,#334155)}
-.qcards{flex:0 1 auto}
-/* ＋ 직접 추가 — 카드사 버튼(현대) 오른쪽 끝. 같은 줄이라 스크롤해도 네 버튼과 함께 상단에 붙습니다 (2026-12-02) */
-.dtl-quick .qadd{display:inline-flex;align-items:center;justify-content:center;flex:none;
-  height:24px;padding:0 10px;border:1px solid #b9cdf7;border-radius:999px;background:#eef4ff;color:#1d4ed8;
-  font:inherit;font-size:11.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;cursor:pointer;
-  transition:background .15s,border-color .15s,box-shadow .15s}
-.dtl-quick .qadd:hover{background:#e3edff;border-color:#9dbcf7;box-shadow:0 1px 6px -2px rgba(29,78,216,.35)}
-.dtl-quick .qadd:active{transform:scale(.97)}
-.dtl-quick .qadd .qa-min{display:none}
-/* 내역이 하나도 없을 때도 직접 추가는 남습니다 — 기간·카드 버튼만 감춥니다 */
-.dtl-quick.qempty .qcards{display:none}
-.dtl-quick.qempty .qadd{margin-left:0}
 @media (max-width:639px){
-  .dtl-quick{padding:0 12px 8px;gap:5px}
-  .dtl-quick .dqp{font-size:11px;max-width:40%}
-  .qcards{gap:3px}
-  .qcards .qc{height:23px;padding:0 7px;font-size:11px;gap:3px}
-  .qcards .qc .dot{width:5px;height:5px}
-  .dtl-quick .qadd{height:23px;padding:0 9px;font-size:11px;gap:0}
+  .dtl-quick{padding:0 12px 9px}
+  .qcards{gap:5px}
+  .qcards .qc{height:34px;padding:0 6px;font-size:12.5px;gap:4px}
+  .qcards .qc .dot{width:6px;height:6px}
 }
-/* 430px 이하 — 카드 버튼 좌우 여백·간격만 살짝 줄여 '네 버튼 + 직접 추가'가 한 줄에 넉넉히 */
-@media (max-width:430px){
-  .dtl-quick .dqp{font-size:10.5px}
-  .qcards{gap:2px}
-  .qcards .qc{padding:0 6px}
-}
-/* 아주 좁은 화면(360px 이하)에서만 '직접'을 줄여 '＋ 추가'로 — 한 줄 유지 */
-@media (max-width:360px){
-  .dtl-quick .qadd .qa-full{display:none}
-  .dtl-quick .qadd .qa-min{display:inline}
-}
-/* 넓은 화면(폴드 펼침·PC)에서는 이 줄의 오른쪽 끝에 — 머리의 캡처 버튼과 같은 선상 */
-@media (min-width:640px){
-  .dtl-quick .qadd{margin-left:auto}
-}
+/* 넓은 화면 — 네 버튼이 화면 끝까지 늘어나면 지나치게 길어지므로 760px 안에서 나눠 가집니다 */
+@media (min-width:640px){ .qcards{max-width:760px} }
 /* ---------- detail panel filters (카드사 버튼 · 분류 칩: 이름만) ---------- */
 .detail-search{padding:10px 16px 9px}
 .detail-search .searchwrap{flex:none;min-width:0}
@@ -1974,6 +1961,8 @@ html.lock-pending #lockScreen{display:flex}
 /* ===================== 📈 주식 탭 (2026-11-27) ===================== */
 /* 주식 탭에서는 기간 필터·패널 바로가기를 숨기고(날짜 개념이 없음) 소메뉴를 씁니다 */
 body[data-view="stock"] #monthSeg,body[data-view="stock"] #jumpNav{display:none!important}
+/* 2026-12-04 사용자 요청 — 주식 탭 소메뉴(요약·내 계좌·부모님 계좌·지수·관심)도
+   스크롤해도 상단 바 바로 아래에 붙어 있게. 배경을 깔아 밑으로 지나가는 카드를 가립니다. */
 /* 상단 아이콘 — 📈 주식 설정은 주식 탭에서만, 💳·통장은 다른 탭에서만 */
 #btnStockCfg{display:none}
 body[data-view="stock"] #btnStockCfg{display:inline-flex!important}
@@ -1981,7 +1970,9 @@ body[data-view="stock"] #btnCardCfg,body[data-view="stock"] #btnAccCfg{display:n
 body[data-view="card"] .cv-stock,body[data-view="bank"] .cv-stock,body[data-view="settle"] .cv-stock{display:none!important}
 body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view="stock"] .cv-settle{display:none!important}
 
-.stk-head{display:flex;flex-direction:column;gap:8px;padding:10px 0 0}
+.stk-head{display:flex;flex-direction:column;gap:8px;padding:10px 0 0;
+  position:sticky;top:var(--hdr,72px);z-index:22;background:var(--bg);padding-bottom:2px;transition:box-shadow .2s}
+.stk-head.stuck{box-shadow:0 10px 14px -12px rgba(16,24,40,.45)}
 .stk-subtabs{display:inline-flex;background:#e7eaf1;border-radius:12px;padding:3px;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .stk-subtabs::-webkit-scrollbar{display:none}
 .stk-subtabs button{border:0;background:transparent;border-radius:9px;padding:7px 12px;font-size:13px;font-weight:750;color:#6b7280;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex:1;justify-content:center}
@@ -1993,6 +1984,14 @@ body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view
 .stk-livebar .dot.busy{background:var(--accent);animation:pulse 1s infinite}
 .stk-livebar .info{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 140px}
 .stk-livebar b{color:var(--ink2);font-weight:700}
+/* 2026-12-04 — 좀은 폰(Fold 커버 344px 등)에서도 시세 줄이 한 줄로 들어가 소메뉴 고정 영역이 두 줄로 커지지 않게 */
+@media (max-width:430px){
+  .stk-livebar{gap:6px;font-size:11.5px;flex-wrap:nowrap}
+  .stk-livebar .info{flex:1 1 40px}
+  .stk-livebar .stk-auto{gap:4px;font-size:11.5px}
+  .stk-livebar .stk-auto input{width:14px;height:14px}
+  .stk-livebar .stk-mini{padding:5px 8px;font-size:11.5px}
+}
 .stk-auto{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;color:var(--ink2);white-space:nowrap;cursor:pointer}
 .stk-auto input{width:15px;height:15px;accent-color:#2f6fed}
 .stk-mini{padding:6px 10px;font-size:12.5px;border-radius:10px}
@@ -2570,10 +2569,11 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <span class="topnav-sep" aria-hidden="true"></span>
       <nav class="jumpnav" id="jumpNav" aria-label="패널 바로가기">
         <button type="button" data-jump="summaryCard">요약</button>
-        <button type="button" data-jump="mileCard">마일리지</button>
+        <button type="button" data-jump="mileCard">마일</button>
         <button type="button" data-jump="annualCard">연간</button>
-        <button type="button" data-jump="trendCard">일자별</button>
-        <button type="button" data-jump="cardChartCard">카드사/분류</button>
+        <button type="button" data-jump="trendCard">일자</button>
+        <button type="button" data-jump="cardChartCard">분류</button>
+        <button type="button" data-jump="topCard">Top10</button>
         <button type="button" data-jump="detailCard">내역</button>
       </nav>
     </div>
@@ -2725,15 +2725,14 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       </span>
       <span class="hint" id="tableHint"></span>
       <div class="head-actions">
-        <button class="btn" id="btnCapture2" style="padding:5px 10px;font-size:12.5px" title="카드 사용내역 캡처 이미지로 내역 추가">📸 캡처로 추가</button>
+        <button type="button" class="hdr-ico" id="btnCapture2" title="카드 사용내역 캡처 이미지로 내역 추가" aria-label="카드 사용내역 캡처로 추가"><span aria-hidden="true">📸</span></button>
+        <button type="button" class="hdr-ico add" id="btnRowAdd" title="카드 내역을 직접 입력 (금액은 5000+1800 수식도 됩니다)" aria-label="카드 내역 직접 추가"><span aria-hidden="true">＋</span></button>
       </div>
     </div>
-    <!-- 카드사 빠른 필터 — '2026년 12월' 옆 네 버튼. .dtl-fix 안에 있어 스크롤해도 위에 붙습니다 (2026-12-02)
-         '＋ 직접 추가'는 현대 버튼 오른쪽 끝에 두어 이 줄과 함께 상단에 고정됩니다 (2026-12-02) -->
+    <!-- 카드사 빠른 필터 — 기간 글자 없이 네 버튼이 이 줄을 고르게 나눠 씁니다.
+         .dtl-fix 안에 있어 스크롤해도 위에 붙습니다 (2026-12-02 · 12-04 개편) -->
     <div class="dtl-quick" id="dtlQuickRow">
-      <span class="dqp" id="dtlQuickPeriod"></span>
       <div class="qcards" id="cardQuick" role="group" aria-label="카드사 빠른 필터 — 누르면 그 카드사만, 다시 누르면 전체"></div>
-      <button type="button" class="qadd" id="btnRowAdd" aria-label="카드 내역 직접 추가" title="카드 내역을 직접 입력 (금액은 5000+1800 수식도 됩니다)"><span class="qa-full">＋ 직접 추가</span><span class="qa-min">＋ 추가</span></button>
     </div>
     <div class="dtl-fold" id="cardFilterBox">
     <div class="detail-search">
@@ -2743,7 +2742,6 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       </div>
     </div>
     <div class="detail-filters" id="detailFilters">
-      <div class="chips" id="cardChipsDetail"></div>
       <div class="chips" id="catChipsDetail"></div>
       <div class="catquick hidden" id="catQuick"></div>
       <div class="chips" id="cardHlChips"></div>
@@ -3948,32 +3946,13 @@ function cardQuickHtml(){
 }
 function renderCardQuick(){
   const row = $('#dtlQuickRow'); if (!row) return;
-  const box = $('#cardQuick'), per = $('#dtlQuickPeriod');
+  const box = $('#cardQuick');
   const has = S.rows.length > 0;
-  /* 내역이 없어도 '＋ 직접 추가'는 이 줄에 남깁니다 — 기간·카드 버튼만 감춥니다 (2026-12-02) */
-  row.hidden = false; row.classList.toggle('qempty', !has);
-  if (!has){ if (box) box.innerHTML = ''; if (per) per.textContent = ''; return; }
-  if (per) per.textContent = periodLabel(F.month);
+  /* 내역이 없으면 이 줄은 감춥니다 — '＋ 직접 추가'는 상세 내역 머리의 ＋ 버튼에 있습니다 (2026-12-04) */
+  row.hidden = !has;
+  if (!has){ if (box) box.innerHTML = ''; return; }
   if (box) box.innerHTML = cardQuickHtml();
 }
-function cardChipsHtml(withCount, ordered){
-  const cards = Array.from(new Set(availableCards().concat(cardsIn(S.rows))));
-  if (!cards.length) return '';
-  const baseRows = withCount ? filteredRows({ignoreCards:true}) : null;
-  const counts = new Map();
-  if (baseRows) baseRows.forEach(r=> counts.set(r.card, (counts.get(r.card)||0) + 1));
-  const cnt = c => (withCount ? '<span class="cnt">'+fmt(c === null ? baseRows.length : (counts.get(c)||0))+'</span>' : '');
-  // 카드사는 모든 패널에서 같은 순서 (삼성·우리·KB국민·현대 → 나머지 가나다순)
-  const list = sortCards(cards);
-  return '<span class="lbl">카드사</span>' +
-    '<button class="chip'+(F.cards.length?'':' on')+'" data-card="" title="모든 카드사 내역 보기">전체'+cnt(null)+'</button>' +
-    list.map(c=>{
-      const on = F.cards.indexOf(c)>=0;
-      return '<button class="chip'+(on?' on':'')+'" data-card="'+esc(c)+'" title="'+esc(c)+' 내역만 보기">'+
-        '<span class="dot" style="background:'+cardColor(c)+'"></span>'+esc(shortCard(c))+cnt(c)+'</button>';
-    }).join('');
-}
-/* 상세 내역 패널의 분류 칩 — 누르면 필터, 이름만 (건수·✕ 없음) */
 /* 상세 내역 패널의 분류 칩 — 누르면 필터, 이름만 (건수·✕ 없음) + "＋ 추가" 로 새 분류 (2026-11-26) */
 function catChipsDetailHtml(){
   const catNames = S.categories.map(c=>c.name);
@@ -4116,10 +4095,9 @@ function renderFilters(){
   else if (monthPickOpen) renderMonthPick();
 
   // 카드사·분류 칩과 가맹점 검색은 '상세 내역' 패널에만 있습니다 (상단 필터 카드는 전체/월별만)
-  const detailCards = $('#cardChipsDetail');
-  if (detailCards) detailCards.innerHTML = cardChipsHtml(false, true);
+  // 상세 내역의 카드사 필터는 제목 아래 빠른 버튼(.dtl-quick) 하나로 합쳤습니다 (2026-12-04)
 
-  // 상세 내역 패널: 카드사 버튼 + 분류 칩(이름만) + 가맹점 검색
+  // 상세 내역 패널: 분류 칩(이름만) + 가맹점 검색
   const detailCats = $('#catChipsDetail');
   if (detailCats) detailCats.innerHTML = catChipsDetailHtml();
   const detailHl = $('#cardHlChips');
@@ -6882,7 +6860,7 @@ $('#jumpNav').addEventListener('click', ev=>{
   jumpTo(b.dataset.jump);
 });
 window.addEventListener('scroll', onJumpScroll, {passive:true});
-window.addEventListener('resize', ()=>{ syncHdrVar(); jumpSpy(); syncDetailLayout(); });
+window.addEventListener('resize', ()=>{ syncHdrVar(); jumpSpy(); syncDetailLayout(); syncStkStuck(); });
 
 /* ============================================================
    상세내역 틀고정 (2026-11-26)
@@ -6898,6 +6876,11 @@ function syncDetailStuck(){
   const card = activeTableCard(); if (!card) return;
   const fix = card.querySelector('.dtl-fix'); if (!fix) return;
   fix.classList.toggle('stuck', fix.getBoundingClientRect().top <= hdrH() + 0.5);
+}
+/* 주식 탭 소메뉴(.stk-head) — 상단 바 아래에 붙었을 때만 그림자를 깔아 경계를 보여 줍니다 (2026-12-04) */
+function syncStkStuck(){
+  const head = document.querySelector('.stk-head'); if (!head) return;
+  head.classList.toggle('stuck', head.getBoundingClientRect().top <= hdrH() + 0.5);
 }
 function syncDetailLayout(){
   const card = activeTableCard();
@@ -6921,7 +6904,7 @@ function watchDetailStick(){
     const tb = card.querySelector('table'); if (tb) ro.observe(tb);
   });
 }
-window.addEventListener('scroll', ()=>{ syncDetailStuck(); }, {passive:true});
+window.addEventListener('scroll', ()=>{ syncDetailStuck(); syncStkStuck(); }, {passive:true});
 watchDetailStick();
 
 /* ============================================================
@@ -7647,11 +7630,8 @@ function applyCardChip(c){
   S.ui.limit = 20;
   renderAll();
 }
-$('#cardChipsDetail') && $('#cardChipsDetail').addEventListener('click', ev=>{
-  const b = ev.target.closest('[data-card]'); if(!b) return;
-  applyCardChip(b.dataset.card);
-});
-/* 카드사 빠른 필터 — 누르면 그 카드사만, 이미 그 카드사만 보고 있으면 다시 눌러 전체로 (2026-12-02) */
+/* 카드사 빠른 필터 — 누르면 그 카드사만, 이미 그 카드사만 보고 있으면 다시 눌러 전체로 (2026-12-02)
+   상세 내역 필터 안의 카드사 줄을 없애 이 버튼 하나가 카드 탭의 카드사 필터를 맡습니다 (2026-12-04) */
 $('#cardQuick') && $('#cardQuick').addEventListener('click', ev=>{
   const b = ev.target.closest('[data-qcard]'); if (!b) return;
   const c = b.dataset.qcard;
@@ -12690,8 +12670,8 @@ function bankItemMemo(month, account, item){
 
 /* ---------------- 뷰 전환 ---------------- */
 const JUMP_SETS = {
-  card: [['summaryCard', '요약'], ['mileCard', '마일리지'], ['annualCard', '연간'], ['trendCard', '일자별'],
-         ['cardChartCard', '카드사/분류'], ['topCard', 'Top10'], ['detailCard', '내역']],
+  card: [['summaryCard', '요약'], ['mileCard', '마일'], ['annualCard', '연간'], ['trendCard', '일자'],
+         ['cardChartCard', '분류'], ['topCard', 'Top10'], ['detailCard', '내역']],
   bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankPlanCard', '지출계획'],
          ['bankVarChartCard', '유동비'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
   settle: [['settleSummary', '요약'], ['settleCard', '정산표'], ['settleAnnualCard', '연간'], ['settleCatCard', '분류']],
@@ -12745,6 +12725,7 @@ function setView(v, quiet){
   if (changed && !quiet) window.scrollTo(0, 0);
   if (typeof stkTimerSet === 'function') stkTimerSet();
   if (v === 'stock' && typeof stkEnterTab === 'function') stkEnterTab();
+  syncStkStuck();              /* 주식 소메뉴 고정 그림자 (2026-12-04) */
   if (v === 'run' && typeof runRender === 'function') runRender();   /* 🏃 러닝 탭 (2026-11-29) */
 }
 
