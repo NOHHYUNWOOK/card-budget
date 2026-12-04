@@ -4,6 +4,7 @@
   "description": "카드 결제예정금액을 한눈에 보는 인터랙티브 가계부 대시보드",
   "lang": "ko",
   "dir": "ltr",
+  "id": "/card-budget/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -30,12 +31,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "./icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ]
 }
