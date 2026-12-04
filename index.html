@@ -295,6 +295,17 @@ button.lim-item:active{transform:scale(.99)}
   background:#f1f3f8;border-radius:999px;padding:1px 6px;white-space:nowrap}
 .lim-item .meta .bf.ok{color:#0b7a4b;background:#e5f7ee}
 .lim-item .meta .bf.hot{color:#1d4ed8;background:#e8f0ff}
+/* 혜택(실적) 13일 분산 표기 — 전월 13일~말일 / 당월 1일~12일 (2026-12-04 요청)
+   두 몫을 한 줄에 두되, 칸이 좁으면 두 줄로 갈라집니다('/'는 뒤 몫 앞에 붙어 줄 끝에 홀로 남지 않음). */
+.lim-item .bfs{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;min-width:0;
+  font-size:10.5px;font-weight:800;letter-spacing:-.02em;line-height:1.35;
+  font-variant-numeric:tabular-nums;color:#4b5563;white-space:normal}
+.lim-item .bfs .hs{white-space:nowrap}
+.lim-item .bfs .hs .lb{font-weight:700;color:#9aa2b1;margin-right:2px}
+.lim-item .bfs .hs.ok{color:#0b7a4b}
+.lim-item .bfs .hs.ok .lb{color:#4a9c78}
+.lim-item .bfs .sl{color:#c2c8d2;font-weight:700}
+.lim-item.unset .bfs{color:#8b93a1}
 /* 수입·지출·비율을 한 줄에 — 비율만 조금 진하게 (2026-11-26) */
 .lim-item .meta b{font-weight:800;color:var(--ink2);letter-spacing:-.01em}
 .lim-item.unset .rem{font-size:12.5px;font-weight:650;color:var(--accent)}
@@ -476,6 +487,12 @@ button.lim-item:active{transform:scale(.99)}
 .dtl-fix{position:sticky;top:var(--hdr,72px);z-index:16;display:flow-root;background:var(--card)}
 /* 붙었을 때만 아래 경계를 드리웁니다 — 높이가 변하지 않도록 그림자로만 */
 .dtl-fix.stuck{box-shadow:0 1px 0 var(--line),0 10px 18px -12px rgba(16,24,40,.30)}
+/* 2026-12-04 사용자 요청 — 카드사 빠른 필터 줄 + 합계 줄은 📌 상태와 상관없이 항상 틀고정합니다.
+   📌 가 켜져 있으면 제목·검색·필터 묶음(.dtl-fix)이 --hdr 에 붙어 있으므로 그 높이(kFixH)만큼
+   아래에서 붙고, 📌 를 끄면 그 묶음은 스크롤과 함께 올라가고 이 두 줄만 남아 --hdr 에 붙습니다. */
+.dtl-pin{position:sticky;top:calc(var(--hdr,72px) + var(--dtlFixH,0px));z-index:16;display:flow-root;
+  background:var(--card);transition:box-shadow .25s}
+.dtl-pin.stuck{box-shadow:0 1px 0 var(--line),0 10px 18px -12px rgba(16,24,40,.30)}
 .table-card thead th{top:calc(var(--hdr,72px) + var(--dtlH,0px));z-index:15;background:#fafbfd}
 /* 2026-12-04 — 상세 내역 머리 오른쪽 아이콘 버튼: 📷 캡처로 추가 · ＋ 직접 추가.
    글자를 빼고 29px 정사각형으로 줄여 필터·📌 버튼과 같은 무게로 맞췄습니다. */
@@ -503,9 +520,10 @@ button.lim-item:active{transform:scale(.99)}
 .dtlbtn.filtbtn.on b{color:#1d4ed8}
 /* 필터 접기 — 검색창·필터 칩 상자를 통째로 접습니다 */
 .dtl-fold.folded{display:none}
-/* 📌 꺼짐 — 머리·표 헤더행이 스크롤과 함께 자연스럽게 올라갑니다 */
+/* 📌 꺼짐 — 머리·검색·필터 묶음은 스크롤과 함께 올라가고, 카드사 줄·합계 줄만 위에 남습니다 */
 .table-card.nopin .dtl-fix{position:static}
 .table-card.nopin .dtl-fix.stuck{box-shadow:none}
+.table-card.nopin .dtl-pin{top:var(--hdr,72px)}
 .table-card.nopin thead th{position:static;top:auto}
 /* ---------- 상세 내역 카드사 빠른 필터 (2026-12-02 · 2026-12-04 개편) ----------
    '2026년 12월' 기간 글자는 뺐습니다(상단 고정 바의 달 버튼이 이미 보여 줌).
@@ -1970,7 +1988,11 @@ body[data-view="stock"] #btnCardCfg,body[data-view="stock"] #btnAccCfg{display:n
 body[data-view="card"] .cv-stock,body[data-view="bank"] .cv-stock,body[data-view="settle"] .cv-stock{display:none!important}
 body[data-view="stock"] .cv-card,body[data-view="stock"] .cv-bank,body[data-view="stock"] .cv-settle{display:none!important}
 
-.stk-head{display:flex;flex-direction:column;gap:8px;padding:10px 0 0;
+/* 2026-12-04 사용자 요청 — 주식 탭에서 상단 탭 바와 소메뉴(요약·내 계좌·부모님 계좌·지수·관심) 사이
+   빈 공간이 넓었습니다(main 위 여백 + .stk-head 위 여백 10px). 주식 탭은 main 위 여백 6px,
+   .stk-head 위 여백 2px 로 줄여 합쳐 8px — 스크롤해 붙었을 때도 2px 만 남아 자연스럽습니다. */
+body[data-view="stock"] main{padding-top:6px}
+.stk-head{display:flex;flex-direction:column;gap:8px;padding:2px 0 0;
   position:sticky;top:var(--hdr,72px);z-index:22;background:var(--bg);padding-bottom:2px;transition:box-shadow .2s}
 .stk-head.stuck{box-shadow:0 10px 14px -12px rgba(16,24,40,.45)}
 .stk-subtabs{display:inline-flex;background:#e7eaf1;border-radius:12px;padding:3px;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none}
@@ -2729,11 +2751,6 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
         <button type="button" class="hdr-ico add" id="btnRowAdd" title="카드 내역을 직접 입력 (금액은 5000+1800 수식도 됩니다)" aria-label="카드 내역 직접 추가"><span aria-hidden="true">＋</span></button>
       </div>
     </div>
-    <!-- 카드사 빠른 필터 — 기간 글자 없이 네 버튼이 이 줄을 고르게 나눠 씁니다.
-         .dtl-fix 안에 있어 스크롤해도 위에 붙습니다 (2026-12-02 · 12-04 개편) -->
-    <div class="dtl-quick" id="dtlQuickRow">
-      <div class="qcards" id="cardQuick" role="group" aria-label="카드사 빠른 필터 — 누르면 그 카드사만, 다시 누르면 전체"></div>
-    </div>
     <div class="dtl-fold" id="cardFilterBox">
     <div class="detail-search">
       <div class="searchwrap">
@@ -2747,14 +2764,22 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <div class="chips" id="cardHlChips"></div>
     </div>
     </div>
-    <div class="detail-sum hidden" id="detailSum" aria-live="polite"></div>
-    <div class="editbar hidden" id="editBar" aria-live="polite">
-      <span class="cnt" id="editCount"><b>0</b>건 선택</span>
-      <button type="button" class="btn danger" id="btnSelDel" disabled>선택 삭제</button>
-      <button type="button" class="btn ghost" id="btnSelAll">전체 선택</button>
-      <span class="spacer"></span>
-      <button type="button" class="btn ghost" id="btnSelCancel">취소</button>
     </div>
+    <!-- 카드사 빠른 필터 + 합계 줄 — .dtl-fix 밖의 별도 고정 묶음이라 📌 를 꺼도 이 두 줄은
+         스크롤을 끝까지 내려도 상단 바 아래에 붙어 있습니다 (2026-12-04 사용자 요청).
+         네 버튼이 이 줄을 고르게 나눠 씁니다 (2026-12-02 · 12-04 개편) -->
+    <div class="dtl-pin" id="dtlPin">
+      <div class="dtl-quick" id="dtlQuickRow">
+        <div class="qcards" id="cardQuick" role="group" aria-label="카드사 빠른 필터 — 누르면 그 카드사만, 다시 누르면 전체"></div>
+      </div>
+      <div class="detail-sum hidden" id="detailSum" aria-live="polite"></div>
+      <div class="editbar hidden" id="editBar" aria-live="polite">
+        <span class="cnt" id="editCount"><b>0</b>건 선택</span>
+        <button type="button" class="btn danger" id="btnSelDel" disabled>선택 삭제</button>
+        <button type="button" class="btn ghost" id="btnSelAll">전체 선택</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="btnSelCancel">취소</button>
+      </div>
     </div>
     <div class="table-scroll">
       <table id="table">
@@ -4267,15 +4292,13 @@ function limitTileHtml(c, ctx, unlocked){
   const tag = unlocked ? 'button' : 'div';
   const tap = unlocked ? ' type="button" data-limcard="'+esc(c)+'"' : '';
   if (!limitIsSet(c)){
-    /* 한도를 아직 안 정한 카드도 혜택달성은 같은 자리에 보여 줍니다 (2026-11-27) */
-    const up0 = benefitProgress(c, ctx.month);
-    const upHtml = up0
-      ? '<span class="bf' + (up0.ok ? ' ok' : '') + '" title="' + esc(monthLabel(ctx.month)) + ' 1일~말일 사용 ' + won(up0.used) + ' / 혜택금액 ' + won(up0.target) + (up0.ok ? ' — 달성' : ' — ' + up0.pct + '%') + '">혜택달성 ' + '￦' + fmt(up0.used) + '/' + benefitTargetText(up0.target) + '</span>'
-      : '';
+    /* 한도를 아직 안 정한 카드도 혜택 실적 분산(전월/당월)은 같은 자리에 보여 줍니다 (2026-11-27 · 12-04) */
+    const bs0 = benefitSplit(c, ctx.month);
+    const upHtml = bs0 ? benefitSplitHtml(bs0) : '';
     return '<'+tag+' class="lim-item unset"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 월 한도 설정' : ' 월 한도 — 제목 옆 자물쇠를 열어 입력')+'">'+
       '<span class="top">'+nm+'</span>'+
       '<span class="rem">한도 설정</span>'+
-      '<span class="meta"><span class="mt">'+(unlocked ? '눌러서 한도 입력' : '자물쇠를 열어 입력')+'</span>'+upHtml+'</span>'+
+      '<span class="meta"><span class="mt">'+(unlocked ? '눌러서 한도 입력' : '자물쇠를 열어 입력')+'</span></span>'+upHtml+
       '</'+tag+'>';
   }
   const rem = lim - used;                     /* 0원 한도면 남은 한도 = −사용액 */
@@ -4283,16 +4306,14 @@ function limitTileHtml(c, ctx, unlocked){
   const p = lim > 0 ? Math.min(100, Math.max(0, Math.round(used / lim * 1000) / 10))
                     : (used > 0 ? 100 : 0);
   const near = !over && p >= 90;
-  /* 혜택(실적) 1일~말일 기준 카드 — 한도 금액 오른쪽 끝에 혜택달성 사용액 (2026-11-27) */
-  const bp = benefitProgress(c, ctx.month);
-  const bpHtml = bp
-    ? '<span class="bf' + (bp.ok ? ' ok' : '') + '" title="' + esc(monthLabel(ctx.month)) + ' 1일~말일 사용 ' + won(bp.used) + ' / 혜택금액 ' + won(bp.target) + (bp.ok ? ' — 달성' : ' — ' + bp.pct + '%') + '">혜택달성 ' + '￦' + fmt(bp.used) + '/' + benefitTargetText(bp.target) + '</span>'
-    : '';
+  /* 혜택(실적) 1일~말일 기준 카드 — 13일 경계로 나눈 전월/당월 사용액을 한도 아래 줄에 (2026-11-27 · 12-04) */
+  const bs = benefitSplit(c, ctx.month);
+  const bpHtml = bs ? benefitSplitHtml(bs) : '';
   return '<'+tag+' class="lim-item'+(over ? ' over' : (near ? ' near' : ''))+'"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 한도 수정' : ' 한도 — 제목 옆 자물쇠를 열어 수정')+(limitFormulaOf(c) ? ' · ' + esc(limitFormulaOf(c)) : '')+'">'+
     '<span class="top">'+nm+'</span>'+
     '<span class="rem">'+(over ? '−' : '')+fmt(Math.abs(rem))+'<small>원 '+(over ? '초과' : '남음')+'</small></span>'+
     '<span class="bar"><i style="width:'+p+'%"></i></span>'+
-    '<span class="meta"><span class="mt">한도 '+(lim ? shortKrw(lim) : '0원')+'</span>'+bpHtml+'</span>'+
+    '<span class="meta"><span class="mt">한도 '+(lim ? shortKrw(lim) : '0원')+'</span></span>'+bpHtml+
     '</'+tag+'>';
 }
 function limitEditorHtml(c){
@@ -4421,6 +4442,58 @@ function calendarMonthSpent(card, month){
   });
   return sum;
 }
+/* 기간 사용액 — 거래일(r.date)이 from~to(YYYY-MM-DD, 양끝 포함)인 미제외 내역 합계 */
+function rangeSpent(card, from, to){
+  let sum = 0;
+  S.rows.forEach(r=>{
+    if (r.card !== card || isExc(r)) return;
+    const d = String(r.date || '').slice(0, 10);
+    if (d && d >= from && d <= to) sum += (+r.amount || 0);
+  });
+  return sum;
+}
+/* 그 달의 마지막 날 (YYYY-MM-DD) */
+function monthEndDate(month){
+  const y = +String(month).slice(0, 4), m = +String(month).slice(5, 7);
+  return month + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
+}
+/* 혜택(실적) 분산 확인 — 1일~말일 기준 카드는 혜택 기준을 13일 경계로 두 몫으로 나눠 봅니다 (2026-12-04 요청).
+   화면에 고른 달이 M 이면  전월 13일~말일 / M 1일~12일  사용액을 각각 냅니다 (예: 12월 화면 → 11/13~11/30 · 12/1~12/12).
+   각 몫의 기준은 혜택금액의 절반(40만 → 20만)이고, 그 몫을 채웠는지(ok)를 함께 돌려줍니다. */
+const BENEFIT_SPLIT_DAY = 13;   /* 분산 경계일 — 전월 13일부터 이번 달 12일까지가 한 바퀴 */
+function benefitSplit(card, month){
+  const b = CARD_BEN[card];
+  if (!b || !(b.amt > 0) || b.basis !== 'calendar' || !isMonthSel(month)) return null;
+  const pm = ymShift(month, -1);
+  const dd = String(BENEFIT_SPLIT_DAY).padStart(2, '0');
+  const cut = String(BENEFIT_SPLIT_DAY - 1).padStart(2, '0');
+  const prevFrom = pm + '-' + dd, prevTo = monthEndDate(pm);
+  const curFrom = month + '-01', curTo = month + '-' + cut;
+  const prev = rangeSpent(card, prevFrom, prevTo);
+  const cur = rangeSpent(card, curFrom, curTo);
+  const half = Math.round(b.amt / 2);
+  return {prev: prev, cur: cur, half: half, target: b.amt,
+          prevOk: half > 0 && prev >= half, curOk: half > 0 && cur >= half,
+          prevFrom: prevFrom, prevTo: prevTo, curFrom: curFrom, curTo: curTo};
+}
+function benefitSplitTitle(sp){
+  const md = d => (+d.slice(5, 7)) + '/' + (+d.slice(8, 10));
+  const pct = v => sp.half > 0 ? Math.round(v / sp.half * 100) : 0;
+  const tot = sp.prev + sp.cur;
+  return '혜택 실적 13일 분산 — 전월 ' + md(sp.prevFrom) + '~' + md(sp.prevTo) + ' ' + won(sp.prev) +
+    ' (기준 ' + won(sp.half) + ' · ' + (sp.prevOk ? '달성' : pct(sp.prev) + '%') + ')' +
+    ' · 당월 ' + md(sp.curFrom) + '~' + md(sp.curTo) + ' ' + won(sp.cur) +
+    ' (기준 ' + won(sp.half) + ' · ' + (sp.curOk ? '달성' : pct(sp.cur) + '%') + ')' +
+    ' · 합계 ' + won(tot) + ' / 혜택 ' + won(sp.target) + ' (' + Math.min(100, Math.round(tot / sp.target * 100)) + '%)';
+}
+/* 전월 ￦000,000 / 당월 ￦000,000 — 채운 몫은 초록으로 (2026-12-04).
+   '/'는 뒤 몫 앞에 붙여, 칸이 좁아 두 줄로 갈라질 때 앞줄 끝에 홀로 남지 않게 합니다. */
+function benefitSplitHtml(sp){
+  const one = (lbl, v, ok, sl) => '<span class="hs' + (ok ? ' ok' : '') + '">' +
+    (sl ? '<span class="sl">/ </span>' : '') + '<span class="lb">' + lbl + '</span>￦' + fmt(v) + '</span>';
+  return '<span class="bfs" title="' + esc(benefitSplitTitle(sp)) + '">' +
+    one('전월', sp.prev, sp.prevOk, false) + one('당월', sp.cur, sp.curOk, true) + '</span>';
+}
 /* 1일~말일 기준 카드만 — 혜택달성 표시에 쓰는 값 */
 function benefitProgress(card, month){
   const b = CARD_BEN[card];
@@ -4463,7 +4536,7 @@ function cardCfgHintOf(c){
   const b = CARD_BEN[c] || null;
   const basis = (b && b.basis) || 'billing';
   if (b && b.amt > 0 && basis === 'calendar')
-    return {txt: '매월 1일~말일 사용액이 ' + benefitTargetText(b.amt) + '을 넘으면 카드별 한도 칸에 ‘혜택달성’으로 표시됩니다', warn: false};
+    return {txt: '매월 1일~말일 사용액이 ' + benefitTargetText(b.amt) + ' 기준입니다 — 카드별 한도 칸에 ‘전월 13일~말일 / 당월 1일~12일’로 나눠 표시합니다 (각 ' + benefitTargetText(Math.round(b.amt / 2)) + ')', warn: false};
   if (limSet && lim && lim < 1000)
     return {txt: '한도가 너무 작습니다 — 원 단위입니다 (' + fmt(lim) + '원)', warn: true};
   return {txt: '', warn: false};
@@ -6875,7 +6948,12 @@ function activeTableCard(){
 function syncDetailStuck(){
   const card = activeTableCard(); if (!card) return;
   const fix = card.querySelector('.dtl-fix'); if (!fix) return;
-  fix.classList.toggle('stuck', fix.getBoundingClientRect().top <= hdrH() + 0.5);
+  const hdr = hdrH();
+  const fixH = DTL.pin ? Math.round(fix.getBoundingClientRect().height) : 0;
+  fix.classList.toggle('stuck', fix.getBoundingClientRect().top <= hdr + 0.5);
+  /* 카드사 줄·합계 줄 묶음 — 제목 묶음이 붙어 있으면 그 아래에서 붙었는지로 판단 (2026-12-04) */
+  const pin = card.querySelector('.dtl-pin');
+  if (pin) pin.classList.toggle('stuck', pin.getBoundingClientRect().top <= hdr + fixH + 0.5);
 }
 /* 주식 탭 소메뉴(.stk-head) — 상단 바 아래에 붙었을 때만 그림자를 깔아 경계를 보여 줍니다 (2026-12-04) */
 function syncStkStuck(){
@@ -6885,9 +6963,14 @@ function syncStkStuck(){
 function syncDetailLayout(){
   const card = activeTableCard();
   const root = document.documentElement;
-  if (!card){ root.style.setProperty('--dtlH', '0px'); return; }
+  if (!card){ root.style.setProperty('--dtlH', '0px'); root.style.setProperty('--dtlFixH', '0px'); return; }
   const fix = card.querySelector('.dtl-fix');
-  root.style.setProperty('--dtlH', (fix ? Math.round(fix.getBoundingClientRect().height) : 0) + 'px');
+  const pin = card.querySelector('.dtl-pin');
+  const fixH = fix ? Math.round(fix.getBoundingClientRect().height) : 0;
+  const pinH = pin ? Math.round(pin.getBoundingClientRect().height) : 0;
+  root.style.setProperty('--dtlFixH', fixH + 'px');
+  /* 표 헤더행은 위에 붙은 묶음 전체 높이만큼 더 내려 붙습니다 (📌 가 꺼져 있으면 제목 묶음은 빠집니다) */
+  root.style.setProperty('--dtlH', Math.max(0, (DTL.pin ? fixH : 0) + pinH) + 'px');
   const sc = card.querySelector('.table-scroll'), tb = card.querySelector('table');
   if (sc && tb){
     const over = tb.getBoundingClientRect().width > sc.clientWidth + 1;
@@ -6901,6 +6984,7 @@ function watchDetailStick(){
   ['detailCard', 'bankDetailCard'].forEach(id=>{
     const card = document.getElementById(id); if (!card) return;
     const fix = card.querySelector('.dtl-fix'); if (fix) ro.observe(fix);
+    const pin = card.querySelector('.dtl-pin'); if (pin) ro.observe(pin);
     const tb = card.querySelector('table'); if (tb) ro.observe(tb);
   });
 }
