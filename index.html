@@ -288,24 +288,42 @@ button.lim-item:active{transform:scale(.99)}
 .lim-item .bar{height:4px;border-radius:3px;background:#e8ebf1;overflow:hidden}
 .lim-item .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .lim-item .meta{font-size:11px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;}
-/* 한도 글과 혜택 달성액을 같은 줄에 — 좁은 칸에서는 혜택만 다음 줄 오른쪽으로 (2026-11-27) */
-.lim-item .meta{display:flex;flex-wrap:wrap;align-items:center;gap:1px 6px;min-width:0}
-.lim-item .meta .mt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 한도 글과 혜택 달성액을 같은 한 줄에 — 칸이 좁아도 줄바꿈 없이 붙여 둡니다 (2026-11-27 · 12-04) */
+.lim-item .meta{display:flex;flex-wrap:nowrap;align-items:baseline;gap:1px 6px;min-width:0;overflow:hidden}
+.lim-item .meta .mt{min-width:0;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lim-item .meta .bf{margin-left:auto;flex:none;font-size:10.5px;font-weight:800;letter-spacing:-.01em;color:#8a93a3;
   background:#f1f3f8;border-radius:999px;padding:1px 6px;white-space:nowrap}
 .lim-item .meta .bf.ok{color:#0b7a4b;background:#e5f7ee}
 .lim-item .meta .bf.hot{color:#1d4ed8;background:#e8f0ff}
 /* 혜택(실적) 13일 분산 표기 — 전월 13일~말일 / 당월 1일~12일 (2026-12-04 요청)
-   두 몫을 한 줄에 두되, 칸이 좁으면 두 줄로 갈라집니다('/'는 뒤 몫 앞에 붙어 줄 끝에 홀로 남지 않음). */
-.lim-item .bfs{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;min-width:0;
-  font-size:10.5px;font-weight:800;letter-spacing:-.02em;line-height:1.35;
-  font-variant-numeric:tabular-nums;color:#4b5563;white-space:normal}
+   ‘한도 40만’과 같은 한 줄 오른쪽에 붙고, 두 몫도 한 줄에 이어 붙습니다.
+   PC(넓은 화면)는 전체 금액 ￦360,243 · 폰·좁은 칸은 36.0만 처럼 천원 단위 반올림 한 자리 (2026-12-04 요청). */
+.lim-item .bfs{display:flex;flex-wrap:nowrap;align-items:baseline;gap:0 3px;min-width:0;
+  margin-left:auto;flex:none;
+  font-size:10px;font-weight:800;letter-spacing:-.02em;line-height:1.35;
+  font-variant-numeric:tabular-nums;color:#4b5563;white-space:nowrap}
 .lim-item .bfs .hs{white-space:nowrap}
 .lim-item .bfs .hs .lb{font-weight:700;color:#9aa2b1;margin-right:2px}
 .lim-item .bfs .hs.ok{color:#0b7a4b}
 .lim-item .bfs .hs.ok .lb{color:#4a9c78}
-.lim-item .bfs .sl{color:#c2c8d2;font-weight:700}
+.lim-item .bfs .sl{color:#c2c8d2;font-weight:700;margin-right:2px}
 .lim-item.unset .bfs{color:#8b93a1}
+/* PC(넓은 화면)=전체 금액, 폰=만 단위 축약 — 화면 폭으로 고릅니다 (2026-12-04 요청)
+   칸이 많이 좁으면(155~168px, 예: 375px 화면 2열) 글자를 한 단계 더 줄여 한 줄에 넣습니다. */
+.lim-item .bfs.full{display:none}
+@media (max-width:1023px){
+  .lim-item{padding-left:8px;padding-right:8px}
+  .lim-item .meta .mt{font-size:10.5px;letter-spacing:-.01em}
+}
+@supports (container-type: inline-size){
+  .lim-item{container-type:inline-size}
+  @container (max-width: 174px){ .lim-item .bfs{font-size:9.2px;letter-spacing:-.045em} }
+}
+@media (min-width:1024px){
+  .lim-item .bfs{font-size:10.5px;gap:0 5px;letter-spacing:-.02em}
+  .lim-item .bfs.full{display:flex}
+  .lim-item .bfs.cmp{display:none}
+}
 /* 수입·지출·비율을 한 줄에 — 비율만 조금 진하게 (2026-11-26) */
 .lim-item .meta b{font-weight:800;color:var(--ink2);letter-spacing:-.01em}
 .lim-item.unset .rem{font-size:12.5px;font-weight:650;color:var(--accent)}
@@ -3430,6 +3448,8 @@ const shortKrw = n => {
   if (n >= 1e4) return (n/1e4).toFixed(n>=1e6?0:1).replace(/\.0$/,'') + '만';
   return fmt(n);
 };
+/* 천원 단위 반올림 ‘만’ 한 자리 — 360,243 → 36.0만, 32,590 → 3.3만 (2026-12-04 요청, 폰 표기) */
+const man1 = n => (Math.round((+n||0) / 1000) / 10).toFixed(1) + '만';
 const dObj = s => new Date(String(s).slice(0,10) + 'T00:00:00');
 const dMD = s => { const d = dObj(s); return (d.getMonth()+1) + '/' + d.getDate(); };
 const dFull = s => { const d = dObj(s); return d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+'일월화수목금토'[d.getDay()]+')'; };
@@ -4298,7 +4318,7 @@ function limitTileHtml(c, ctx, unlocked){
     return '<'+tag+' class="lim-item unset"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 월 한도 설정' : ' 월 한도 — 제목 옆 자물쇠를 열어 입력')+'">'+
       '<span class="top">'+nm+'</span>'+
       '<span class="rem">한도 설정</span>'+
-      '<span class="meta"><span class="mt">'+(unlocked ? '눌러서 한도 입력' : '자물쇠를 열어 입력')+'</span></span>'+upHtml+
+      '<span class="meta"><span class="mt">'+(unlocked ? '눌러서 한도 입력' : '자물쇠를 열어 입력')+'</span>'+upHtml+'</span>'+
       '</'+tag+'>';
   }
   const rem = lim - used;                     /* 0원 한도면 남은 한도 = −사용액 */
@@ -4313,7 +4333,7 @@ function limitTileHtml(c, ctx, unlocked){
     '<span class="top">'+nm+'</span>'+
     '<span class="rem">'+(over ? '−' : '')+fmt(Math.abs(rem))+'<small>원 '+(over ? '초과' : '남음')+'</small></span>'+
     '<span class="bar"><i style="width:'+p+'%"></i></span>'+
-    '<span class="meta"><span class="mt">한도 '+(lim ? shortKrw(lim) : '0원')+'</span></span>'+bpHtml+
+    '<span class="meta"><span class="mt">한도 '+(lim ? shortKrw(lim) : '0원')+'</span>'+bpHtml+'</span>'+
     '</'+tag+'>';
 }
 function limitEditorHtml(c){
@@ -4486,13 +4506,18 @@ function benefitSplitTitle(sp){
     ' (기준 ' + won(sp.half) + ' · ' + (sp.curOk ? '달성' : pct(sp.cur) + '%') + ')' +
     ' · 합계 ' + won(tot) + ' / 혜택 ' + won(sp.target) + ' (' + Math.min(100, Math.round(tot / sp.target * 100)) + '%)';
 }
-/* 전월 ￦000,000 / 당월 ￦000,000 — 채운 몫은 초록으로 (2026-12-04).
-   '/'는 뒤 몫 앞에 붙여, 칸이 좁아 두 줄로 갈라질 때 앞줄 끝에 홀로 남지 않게 합니다. */
+/* 전월 ￦360,243 / 당월 ￦32,590 — 채운 몫은 초록으로 (2026-12-04).
+   넓은 화면(PC)은 전체 금액, 폰·좁은 칸은  전월 36.0만/당월 3.3만  처럼 ￦ 없이 천원 단위 반올림 한 자리로 (2026-12-04 요청).
+   두 가지를 같이 그려 두고 CSS 미디어 규칙이 하나만 보여 줍니다 — ‘한도 40만’과 같은 한 줄에 놓입니다. */
 function benefitSplitHtml(sp){
-  const one = (lbl, v, ok, sl) => '<span class="hs' + (ok ? ' ok' : '') + '">' +
-    (sl ? '<span class="sl">/ </span>' : '') + '<span class="lb">' + lbl + '</span>￦' + fmt(v) + '</span>';
-  return '<span class="bfs" title="' + esc(benefitSplitTitle(sp)) + '">' +
-    one('전월', sp.prev, sp.prevOk, false) + one('당월', sp.cur, sp.curOk, true) + '</span>';
+  const one = (lbl, v, ok, sl, val) => '<span class="hs' + (ok ? ' ok' : '') + '">' +
+    (sl ? '<span class="sl">/</span>' : '') + '<span class="lb">' + lbl + '</span>' + val + '</span>';
+  const title = ' title="' + esc(benefitSplitTitle(sp)) + '"';
+  const full = v => '￦' + fmt(v);
+  const cmp = v => man1(v);
+  const row = (kind, conv) => '<span class="bfs ' + kind + '"' + title + '>' +
+    one('전월', sp.prev, sp.prevOk, false, conv(sp.prev)) + one('당월', sp.cur, sp.curOk, true, conv(sp.cur)) + '</span>';
+  return row('full', full) + row('cmp', cmp);
 }
 /* 1일~말일 기준 카드만 — 혜택달성 표시에 쓰는 값 */
 function benefitProgress(card, month){
