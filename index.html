@@ -142,10 +142,15 @@ body[data-view="card"] #btnAccCfg,body[data-view="settle"] #btnAccCfg{display:no
 /* ---------- 상단 고정 바: 월별 필터 · 패널 바로가기 (2026-11-23) ----------
    제목 바로 옆(넓은 화면) / 바로 아래 줄(좁은 화면)에 두고, 스크롤해도 위에 붙어 있습니다. */
 :root{--hdr:72px}
+/* ---------- 화면 배율 (2026-12-05) ----------
+   폰 홈 화면 앱(설치형)으로 열면 글씨가 웹보다 작게 보여서, 앱일 때 기본 109%로 키웁니다.
+   ⚙ 설정 → 화면 크기에서 기기마다 직접 조절·저장합니다(이 창에만 저장).
+   html 에 zoom 을 걸면 상자·글씨가 같은 비율로 커지므로 줄바꿈·한 줄 맞춤이 그대로 유지됩니다. */
+html{zoom:var(--ui-zoom,1)}
 .topbar-tools{order:3;flex:1 1 100%;display:flex;align-items:center;gap:8px;min-width:0;
   margin-top:2px;padding-top:8px;border-top:1px solid var(--line2)}
 .topnav-sep{flex:none;width:1px;height:16px;background:#dfe3ea;border-radius:1px}
-.topbar-tools #monthSeg{flex:0 0 auto;max-width:56vw}
+.topbar-tools #monthSeg{flex:0 0 auto;max-width:calc(56vw / var(--ui-zoom,1))}
 /* 좁은 화면: 다섯 칸이 한 줄에 고르게 — 바로가기는 다음 줄로 내려 답답하지 않게 (2026-11-25) */
 @media (max-width:560px){
   .topbar-tools{flex-wrap:wrap;row-gap:6px}
@@ -642,7 +647,7 @@ button.lim-item:active{transform:scale(.99)}
 .detail-filters .hlclear:hover{border-color:#e7b0b8;background:#ffeeef;color:#9f1a14}
 .hlpop{position:fixed;z-index:90;background:#fff;border:1px solid var(--line);border-radius:14px;
   box-shadow:0 12px 34px rgba(16,24,40,.2);padding:9px;display:flex;flex-direction:column;gap:8px;
-  max-width:calc(100vw - 16px);max-height:calc(100vh - 20px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+  max-width:calc(100vw / var(--ui-zoom,1) - 16px);max-height:calc(100vh / var(--ui-zoom,1) - 20px);overflow-y:auto;-webkit-overflow-scrolling:touch}
 .hlpop.hidden{display:none}
 .hlpop-list{display:flex;flex-wrap:wrap;gap:6px;max-width:264px}
 .hlpop .hlsw{border:1.5px solid var(--hln);background:var(--hbg);color:var(--hink);border-radius:999px;
@@ -872,7 +877,7 @@ tbody tr.rowedit > td{padding:0;border-bottom:1px solid var(--line2);background:
 .toast{
   position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:200;background:#111827;color:#fff;
   padding:11px 16px;border-radius:12px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;
-  box-shadow:0 12px 32px rgba(0,0,0,.25);max-width:88vw;text-align:center;
+  box-shadow:0 12px 32px rgba(0,0,0,.25);max-width:calc(88vw / var(--ui-zoom,1));text-align:center;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
@@ -891,9 +896,9 @@ tbody tr.rowedit > td{padding:0;border-bottom:1px solid var(--line2);background:
 /* 못 올린 변경 — 마우스를 올리면 상세 대화상자 (2026-11-26) */
 .sync-trigger{cursor:help;border-bottom:1px dashed rgba(229,72,77,.5);padding-bottom:1px;outline:none}
 .sync-trigger:hover,.sync-trigger:focus-visible{border-bottom-color:var(--danger);color:#b3252b}
-.syncpop{position:fixed;z-index:200;width:min(360px,calc(100vw - 20px));background:#fff;border:1px solid var(--line);
+.syncpop{position:fixed;z-index:200;width:min(360px,calc(100vw / var(--ui-zoom,1) - 20px));background:#fff;border:1px solid var(--line);
   border-radius:14px;box-shadow:0 16px 40px rgba(16,24,40,.22);padding:12px 13px 11px;font-size:12.4px;color:var(--ink2);
-  line-height:1.5;max-height:min(70vh,460px);overflow:auto;-webkit-overflow-scrolling:touch;text-align:left}
+  line-height:1.5;max-height:min(calc(70vh / var(--ui-zoom,1)),460px);overflow:auto;-webkit-overflow-scrolling:touch;text-align:left}
 .syncpop[hidden]{display:none}
 .syncpop-head{display:flex;align-items:center;gap:6px;font-size:12.8px;color:var(--ink);font-weight:800}
 .syncpop-head b{color:var(--danger)}
@@ -921,7 +926,7 @@ tbody tr.rowedit > td{padding:0;border-bottom:1px solid var(--line2);background:
 .rowadd .ra-calc{font-size:12px;color:var(--accent);font-weight:700;margin:3px 0 0}
 .rowadd .ra-calc.bad{color:var(--danger)}
 @media (max-width:480px){.rowadd .ra-row{flex-direction:column;gap:0}.rowadd .ra-row .field{flex:1 1 auto}}
-@media (max-width:480px){.syncpop{width:calc(100vw - 16px)}}
+@media (max-width:480px){.syncpop{width:calc(100vw / var(--ui-zoom,1) - 16px)}}
 
 /* ---------- forms ---------- */
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
@@ -947,7 +952,7 @@ details.sync-help code{background:#f1f3f8;border-radius:5px;padding:1px 5px;font
 }
 .modal-backdrop.show{display:flex}
 .modal{
-  background:#fff;border-radius:20px;width:100%;max-width:760px;max-height:90vh;display:flex;flex-direction:column;
+  background:#fff;border-radius:20px;width:100%;max-width:760px;max-height:calc(90vh / var(--ui-zoom,1));display:flex;flex-direction:column;
   box-shadow:0 24px 60px rgba(0,0,0,.3);overflow:hidden;animation:pop .18s ease-out;
 }
 .modal.small{max-width:340px}
@@ -1010,7 +1015,7 @@ details.sync-help code{background:#f1f3f8;border-radius:5px;padding:1px 5px;font
 }
 .sheet-backdrop.show{display:flex}
 .sheet{
-  background:#fff;width:100%;max-width:520px;max-height:88vh;display:flex;flex-direction:column;
+  background:#fff;width:100%;max-width:520px;max-height:calc(88vh / var(--ui-zoom,1));display:flex;flex-direction:column;
   border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.26);overflow:hidden;
   animation:sheetup .2s cubic-bezier(.3,1.1,.6,1);padding-bottom:env(safe-area-inset-bottom);
 }
@@ -1134,7 +1139,7 @@ body.catsheet-open .toast.show{transform:translate(-50%,0)}
 /* 중복 의심 — 같은 카드·날짜·금액인데 가맹점 표기만 다른 건 (2026-11-26) */
 .capbadge.near{background:#fff7e6;color:#8a4b00;border-color:#f3cf94;font-weight:800}
 .capnearhint{margin:6px 0 0;color:#8a4b00;font-weight:600}
-.caprows{border:1px solid var(--line);border-radius:12px;margin-top:8px;max-height:min(46vh,420px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.caprows{border:1px solid var(--line);border-radius:12px;margin-top:8px;max-height:min(calc(46vh / var(--ui-zoom,1)),420px);overflow-y:auto;-webkit-overflow-scrolling:touch}
 .caprow{display:flex;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line2);align-items:flex-start;background:#fff}
 .caprow:last-child{border-bottom:0}
 .caprow.off{background:#fafbfc}
@@ -1180,7 +1185,7 @@ footer.pagefoot{max-width:1280px;margin:0 auto;padding:0 16px 40px;font-size:12p
   .top-actions{gap:6px}
   .donut-box{width:132px;height:132px}
   table{min-width:640px}
-  .modal{max-height:92vh}
+  .modal{max-height:calc(92vh / var(--ui-zoom,1))}
 }
 @media (max-width:560px){
   .chips{flex-wrap:wrap;overflow:visible;gap:5px;padding-bottom:0}
@@ -1950,7 +1955,7 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
   .bchart .lg .nm{max-width:150px}
 }
 @media (max-width:560px){
-  #bankTable td.bacc .catbtn{max-width:62vw;padding:4px 8px;font-size:11.5px}
+  #bankTable td.bacc .catbtn{max-width:calc(62vw / var(--ui-zoom,1));padding:4px 8px;font-size:11.5px}
   #bankTable td.bacc .catbtn .nm{max-width:none}
   .bcharts{padding:8px 12px 14px;gap:10px}
   .bchart{padding:10px 10px 8px}
@@ -1983,6 +1988,27 @@ html.lock-pending #lockScreen{display:flex}
 .lockscreen-msg{min-height:16px;margin-top:9px;font-size:11.5px;color:#b42318;font-weight:650;line-height:1.4}
 .lockscreen-msg.ok{color:#0f7a42}
 .lockscreen-note{margin:10px 0 0;font-size:11px;color:var(--muted);line-height:1.45}
+/* 설정 → 화면 크기 탭 (2026-12-05) */
+.scz-now{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:11px 14px;background:#fbfcfe}
+.scz-now .lb{font-size:13px;font-weight:700;color:var(--ink2)}
+.scz-now b{margin-left:auto;font-size:22px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.scz-bar{display:flex;align-items:center;gap:9px;margin-top:10px}
+.scz-step{flex:none;border:1px solid var(--line);background:#fff;border-radius:11px;width:42px;height:38px;padding:0;
+  font-size:17px;font-weight:800;line-height:1;color:var(--ink);display:grid;place-items:center}
+.scz-step:hover{background:#f2f5fa}
+.scz-step:disabled{opacity:.35}
+.scz-range{flex:1 1 0;min-width:0;-webkit-appearance:none;appearance:none;height:6px;border-radius:999px;background:#e3e7ee;outline:none}
+.scz-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+  background:var(--accent);border:3px solid #fff;box-shadow:0 1px 4px rgba(16,24,40,.3)}
+.scz-range::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #fff}
+.scz-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.scz-presets button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;
+  font-size:12.5px;font-weight:700;color:var(--ink2)}
+.scz-presets button:hover{background:#f2f5fa}
+.scz-presets button.on{border-color:#b9cdf7;background:var(--accent-soft);color:var(--accent)}
+.scz-foot-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.scz-note{margin:10px 0 0;font-size:11.8px;color:var(--muted);font-weight:600;line-height:1.6}
+.scz-note b{color:var(--ink2);font-weight:800}
 /* 설정 → 잠금 탭 */
 .lockstat{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fafbfd;margin-bottom:6px}
 .lockstat .dot{width:8px;height:8px;border-radius:50%;background:#c2c8d2;flex:none}
@@ -2599,6 +2625,24 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
     if (!on) return;
     if (sessionStorage.getItem('cardLedger.unlocked') === '1') return;
     document.documentElement.classList.add('lock-pending');
+  }catch(e){}
+})();
+</script>
+<script>
+/* 화면 배율 — 첫 그림 전에 적용해 크기가 깜빡이지 않게 합니다 (2026-12-05).
+   홈 화면 앱(설치형)은 웹 버전과 같은 크기로 보이도록 기본 109%, 브라우저는 100%.
+   사용자가 ⚙ 설정 → 화면 크기에서 고른 값은 앱 창과 브라우저 창에 따로 저장돼 서로 섞이지 않습니다. */
+(function(){
+  try{
+    var KEY = 'cardLedger.uiScale.v1';
+    var app = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    var def = app ? 109 : 100;
+    var pct = null;
+    var raw = localStorage.getItem(KEY + (app ? '.app' : '.web'));
+    if (raw){ var p = JSON.parse(raw), n = p && +p.pct; if (n >= 85 && n <= 125) pct = Math.round(n); }
+    if (pct == null) pct = def;
+    document.documentElement.setAttribute('data-appmode', app ? 'app' : 'web');
+    document.documentElement.style.setProperty('--ui-zoom', pct / 100);
   }catch(e){}
 })();
 </script>
@@ -3229,6 +3273,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <button data-tab="ai">AI 캡처</button>
       <button data-tab="sync">동기화</button>
       <button data-tab="lock">화면 잠금</button>
+      <button data-tab="screen">화면 크기</button>
       <button data-tab="data">데이터</button>
     </div>
     <div class="modal-body" id="modalBody"></div>
@@ -3483,6 +3528,46 @@ const sortCards = list => list.slice().sort((a,b)=> (cardRank(a) - cardRank(b)) 
 /* ---------- small utilities ---------- */
 const $ = (s,el)=> (el||document).querySelector(s);
 const $$ = (s,el)=> Array.from((el||document).querySelectorAll(s));
+/* ============================================================
+   화면 배율 (zoom) — 2026-12-05
+   html{zoom:var(--ui-zoom)} 으로 화면 전체를 같은 비율로 키우고 줄입니다.
+   앱(홈 화면 설치)·브라우저 창의 값을 따로 저장해 기기마다·창마다 다르게 쓸 수 있습니다.
+   zoom 이 켜지면 getBoundingClientRect·innerWidth 는 바깥(화면) px 인데 style.left·offsetWidth 는
+   안쪽(CSS) px 이라 섞이면 팝오버가 어긋납니다 — 아래 rectCss·viewW 로 단위를 맞춥니다.
+   ============================================================ */
+const UI_SCALE_KEY = 'cardLedger.uiScale.v1';
+const UI_SCALE_MIN = 85, UI_SCALE_MAX = 125;
+const UI_STANDALONE = document.documentElement.getAttribute('data-appmode') === 'app';
+function uiScaleStorageKey(){ return UI_SCALE_KEY + (UI_STANDALONE ? '.app' : '.web'); }
+function uiScaleDefault(){ return UI_STANDALONE ? 109 : 100; }
+let UI_SCALE = (function(){
+  try{
+    const raw = localStorage.getItem(uiScaleStorageKey());
+    if (raw){ const n = +((JSON.parse(raw) || {}).pct); if (n >= UI_SCALE_MIN && n <= UI_SCALE_MAX) return Math.round(n); }
+  }catch(e){}
+  return uiScaleDefault();
+})();
+function uiZoom(){ return UI_SCALE / 100; }
+function viewW(){ return window.innerWidth / uiZoom(); }   /* 레이아웃(CSS) px 기준 창 폭 */
+function viewH(){ return window.innerHeight / uiZoom(); }
+function rectCss(el){
+  const z = uiZoom(), r = el.getBoundingClientRect();
+  return {left: r.left/z, top: r.top/z, right: r.right/z, bottom: r.bottom/z, width: r.width/z, height: r.height/z};
+}
+function uiScaleApply(pct, save){
+  const z = Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, Math.round(pct)));
+  UI_SCALE = z;
+  document.documentElement.style.setProperty('--ui-zoom', z / 100);
+  if (save !== false){ try{ localStorage.setItem(uiScaleStorageKey(), JSON.stringify({pct: z})); }catch(e){} }
+  if (typeof syncHdrVar === 'function') syncHdrVar();
+  if (typeof syncDetailLayout === 'function') syncDetailLayout();
+  /* 설정 창을 열어 둔 채로 바꾸면 표시만 바로 따라가게 (다시 그리지 않습니다) */
+  const v = $('#sczVal'); if (v) v.textContent = z + '%';
+  const rg = $('#sczRange'); if (rg && +rg.value !== z) rg.value = z;
+  $$('.scz-presets button').forEach(b=> b.classList.toggle('on', +b.dataset.scz === z));
+  $$('.scz-step').forEach(b=>{ const d = +b.dataset.sczStep; b.disabled = (d < 0 ? z <= UI_SCALE_MIN : z >= UI_SCALE_MAX); });
+  return z;
+}
 const fmt = n => Number(n||0).toLocaleString('ko-KR');
 const won = n => fmt(n) + '원';
 const pct = (a,b) => b ? (a/b*100) : 0;
@@ -4282,12 +4367,12 @@ function renderMonthPick(){
 function placeMonthPick(){
   const pop = $('#monthPickPop');
   if (!pop) return;
-  if (window.innerWidth <= 640){ pop.style.left = ''; pop.style.top = ''; return; }
+  if (viewW() <= 640){ pop.style.left = ''; pop.style.top = ''; return; }
   const btn = $('#monthPickBtn'); if (!btn) return;
-  const r = btn.getBoundingClientRect(), w = pop.offsetWidth || 286, h = pop.offsetHeight || 250;
-  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  const r = rectCss(btn), w = pop.offsetWidth || 286, h = pop.offsetHeight || 250;
+  const left = Math.max(8, Math.min(r.left, viewW() - w - 8));
   let top = r.bottom + 8;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  if (top + h > viewH() - 8) top = Math.max(8, r.top - h - 8);
   pop.style.left = Math.round(left) + 'px';
   pop.style.top = Math.round(top) + 'px';
 }
@@ -4297,7 +4382,7 @@ function openMonthPick(){
   monthPickYear = isMonthSel(F.month) ? +String(F.month).slice(0,4) : +String(AUTO_MONTH).slice(0,4);
   monthPickOpen = true;
   pop.classList.add('show');
-  const back = $('#monthPickBack'); if (back) back.classList.toggle('show', window.innerWidth <= 640);
+  const back = $('#monthPickBack'); if (back) back.classList.toggle('show', viewW() <= 640);
   renderMonthPick(); placeMonthPick();
   const btn = $('#monthPickBtn'); if (btn) btn.setAttribute('aria-expanded', 'true');
 }
@@ -6695,9 +6780,9 @@ const tip = $('#tooltip');
 function showTip(html, x, y){
   tip.innerHTML = html;
   tip.classList.add('show');
-  const w = tip.offsetWidth, h = tip.offsetHeight;
-  let px = x, py = y;
-  px = Math.min(Math.max(px, w/2 + 8), window.innerWidth - w/2 - 8);
+  const w = tip.offsetWidth, h = tip.offsetHeight, k = uiZoom();
+  let px = x / k, py = y / k;   /* clientX·clientY 는 화면 px — CSS px 로 */
+  px = Math.min(Math.max(px, w/2 + 8), viewW() - w/2 - 8);
   if (py - h - 14 < 60) tip.style.transform = 'translate(-50%, 12%)'; else tip.style.transform = 'translate(-50%,-118%)';
   tip.style.left = px + 'px';
   tip.style.top = py + 'px';
@@ -6715,9 +6800,9 @@ document.addEventListener('mouseover', ev=>{
 document.addEventListener('mousemove', ev=>{
   const t = ev.target.closest ? ev.target.closest('[data-tip]') : null;
   if (t && !t.id && tip.classList.contains('show') && ev.buttons === 0 && !t.closest('#trend')){
-    const w = tip.offsetWidth;
-    tip.style.left = Math.min(Math.max(ev.clientX, w/2+8), window.innerWidth-w/2-8) + 'px';
-    tip.style.top = ev.clientY + 'px';
+    const w = tip.offsetWidth, k = uiZoom();
+    tip.style.left = Math.min(Math.max(ev.clientX / k, w/2+8), viewW()-w/2-8) + 'px';
+    tip.style.top = (ev.clientY / k) + 'px';
   }
 });
 document.addEventListener('mouseout', ev=>{
@@ -6921,7 +7006,8 @@ function hdrH(){
   return h > 0 ? h : 72;
 }
 function syncHdrVar(){
-  document.documentElement.style.setProperty('--hdr', hdrH() + 'px');
+  /* --hdr 은 CSS 에서 쓰는 값이라 배율로 나눠야 실제 상단 바 높이와 맞습니다 (2026-12-05) */
+  document.documentElement.style.setProperty('--hdr', (hdrH() / uiZoom()) + 'px');
 }
 function jumpPanels(){
   return $$('#jumpNav button[data-jump]').map(b=>({key: b.dataset.jump, btn: b, el: document.getElementById(b.dataset.jump)}));
@@ -7057,12 +7143,13 @@ function syncDetailLayout(){
   const pin = card.querySelector('.dtl-pin');
   const fixH = fix ? Math.round(fix.getBoundingClientRect().height) : 0;
   const pinH = pin ? Math.round(pin.getBoundingClientRect().height) : 0;
-  root.style.setProperty('--dtlFixH', fixH + 'px');
+  const k = uiZoom();
+  root.style.setProperty('--dtlFixH', (fixH / k) + 'px');
   /* 표 헤더행은 위에 붙은 묶음 전체 높이만큼 더 내려 붙습니다 (📌 가 꺼져 있으면 제목 묶음은 빠집니다) */
-  root.style.setProperty('--dtlH', Math.max(0, (DTL.pin ? fixH : 0) + pinH) + 'px');
+  root.style.setProperty('--dtlH', (Math.max(0, (DTL.pin ? fixH : 0) + pinH) / k) + 'px');
   const sc = card.querySelector('.table-scroll'), tb = card.querySelector('table');
   if (sc && tb){
-    const over = tb.getBoundingClientRect().width > sc.clientWidth + 1;
+    const over = tb.getBoundingClientRect().width / k > sc.clientWidth + 1;
     sc.classList.toggle('xfit', !over);
   }
   syncDetailStuck();
@@ -8387,7 +8474,39 @@ function renderModal(){
   else if (modalTab === 'ai'){ body.innerHTML = aiTabHtml(); foot.innerHTML = aiFootHtml(); bindAiTab(); }
   else if (modalTab === 'sync'){ body.innerHTML = syncTabHtml(); foot.innerHTML = syncFootHtml(); bindSyncTab(); }
   else if (modalTab === 'lock'){ body.innerHTML = lockTabHtml(); foot.innerHTML = lockFootHtml(); bindLockTab(); }
+  else if (modalTab === 'screen'){ body.innerHTML = screenTabHtml(); foot.innerHTML = screenFootHtml(); bindScreenTab(); }
   else { body.innerHTML = dataTabHtml(); foot.innerHTML = dataFootHtml(); bindDataTab(); }
+}
+
+/* ---------- 화면 크기 탭 (2026-12-05) ---------- */
+function screenTabHtml(){
+  const z = UI_SCALE, def = uiScaleDefault();
+  const presets = [90, 95, 100, 105, 110, 115, 120];
+  return '<p class="sec-desc">글씨와 화면 전체 크기를 함께 키우거나 줄입니다. <b>이 기기·이 창에만</b> 저장되어 새로고침하거나 앱을 다시 열어도 그대로 유지됩니다.</p>'+
+    '<div class="scz-now"><span class="lb">지금 크기</span><b id="sczVal">'+z+'%</b></div>'+
+    '<div class="scz-bar">'+
+      '<button type="button" class="scz-step" data-scz-step="-5" aria-label="작게"'+(z<=UI_SCALE_MIN?' disabled':'')+'>−</button>'+
+      '<input type="range" class="scz-range" id="sczRange" min="'+UI_SCALE_MIN+'" max="'+UI_SCALE_MAX+'" step="1" value="'+z+'" aria-label="화면 크기 (퍼센트)">'+
+      '<button type="button" class="scz-step" data-scz-step="5" aria-label="크게"'+(z>=UI_SCALE_MAX?' disabled':'')+'>＋</button>'+
+    '</div>'+
+    '<div class="scz-presets">'+ presets.map(p=>'<button type="button" data-scz="'+p+'"'+(p===z?' class="on"':'')+'>'+p+'%</button>').join('') +'</div>'+
+    '<div class="scz-foot-row"><button type="button" class="btn ghost" id="sczReset">기본값으로 ('+def+'%)</button></div>'+
+    '<p class="scz-note">'+(UI_STANDALONE
+      ? '지금은 <b>홈 화면 앱</b>으로 열려 있어 기본 <b>'+def+'%</b>로 시작합니다 — 같은 폰의 브라우저로 볼 때와 같은 크기입니다.'
+      : '지금은 <b>브라우저</b>로 열려 있어 기본 '+def+'%입니다. 홈 화면에 설치한 앱은 기본 <b>109%</b>로 열립니다.')+'</p>'+
+    '<p class="scz-note">글씨만 키우면 표·버튼이 삐져나오므로 화면 전체를 같은 비율로 키웁니다. 너무 크게 하면 한 줄에 들어가던 항목이 다음 줄로 내려갈 수 있습니다.</p>';
+}
+function screenFootHtml(){ return '<button class="btn primary" id="modalDone">닫기</button>'; }
+function bindScreenTab(){
+  $$('#modalBody [data-scz]').forEach(b=> b.addEventListener('click', ()=> uiScaleApply(+b.dataset.scz)));
+  $$('#modalBody .scz-step').forEach(b=> b.addEventListener('click', ()=> uiScaleApply(UI_SCALE + (+b.dataset.sczStep))));
+  const rg = $('#sczRange');
+  if (rg){
+    rg.addEventListener('input', ()=>{ const v = $('#sczVal'); if (v) v.textContent = rg.value + '%'; });
+    rg.addEventListener('change', ()=> uiScaleApply(+rg.value));
+  }
+  const rs = $('#sczReset'); if (rs) rs.addEventListener('click', ()=> uiScaleApply(uiScaleDefault()));
+  const done = $('#modalDone'); if (done) done.addEventListener('click', closeModal);
 }
 
 /* ---------- categories tab ---------- */
@@ -9257,11 +9376,11 @@ function syncPopHtml(){
 function syncPopPlace(){
   const pop = $('#syncPop'), a = SYNC_POP_ANCHOR;
   if (!pop || !a || pop.hidden) return;
-  const r = a.getBoundingClientRect();
+  const r = rectCss(a);
   const w = pop.offsetWidth, h = pop.offsetHeight;
-  let x = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8));
+  let x = Math.min(Math.max(8, r.left), Math.max(8, viewW() - w - 8));
   let y = r.bottom + 8;
-  if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 8);
+  if (y + h > viewH() - 8) y = Math.max(8, r.top - h - 8);
   pop.style.left = Math.round(x) + 'px';
   pop.style.top = Math.round(y) + 'px';
 }
@@ -16806,10 +16925,10 @@ function openHlPop(btn, kind, id){
     (cur ? '<button type="button" class="off" data-hlset="">해제</button>' : '') + '</div>';
   pop.innerHTML = html;
   pop.classList.remove('hidden');
-  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-  let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+  const r = rectCss(btn), w = pop.offsetWidth, h = pop.offsetHeight;
+  let x = Math.min(viewW() - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
   let y = r.bottom + 6;
-  if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 6);
+  if (y + h > viewH() - 8) y = Math.max(8, r.top - h - 6);
   pop.style.left = Math.round(x) + 'px';
   pop.style.top = Math.round(y) + 'px';
 }
