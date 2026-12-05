@@ -842,6 +842,7 @@ async function handleIngest(request, env){
       'body: text/plain 알림 문구  또는  JSON {"title":"...","text":"..."}',
       '',
       '카드 승인·취소 → data/YYYY-MM.json (결제월: 전월 13일~당월 12일)',
+      '　· 편의점(GS25·CU·세븐일레븐·이마트24 등) 4,800원 = 용돈 · 테리아 구매 (2026-12-05)',
       '우리은행 055*** · 토스뱅크 입출금 → data/bank-YYYY-MM.json',
       '중복·광고·제외계좌는 200 {ok:true, skipped:"..."} 로 조용히 넘어갑니다.'
     ].join('\n');
