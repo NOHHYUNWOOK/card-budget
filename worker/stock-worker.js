@@ -297,6 +297,7 @@ async function handleHistory(url, req){
      200 {ok:true, skipped:"duplicate"}         → 이미 있는 거래
      200 {ok:true, skipped:"no_keyword"}        → 광고·안내·테스트 문자
      200 {ok:true, skipped:"excluded_account"}  → 우리은행 055*** 이외 계좌
+     200 {ok:true, skipped:"declined", reason:"declined"} → 승인거절·이용정지·거래거절 등 거절 알림
      401 / 409 / 502                            → 인증 실패 / 동시 저장 충돌 / 저장소 오류
    ============================================================ */
 
@@ -403,6 +404,43 @@ function stripNoticeTail(s){
   const inline = /(?:비인증거래|부정사용|해외이용|해외거래)\s*(?:안내|방지)/.exec(s);
   if (inline && inline.index > 0) return s.slice(0, inline.index);
   return s;
+}
+
+/* 결제 거절 알림 — 실제로 승인되지 않아 돈이 빠져나가지 않았으므로 장부에 넣지 않습니다 (2026-12-05 사용자 요청)
+   실제 문구 예) '삼성카드8538 12/05 09:39 쿠팡(와우멤버십) 7,890원 승인거절 이용정지카드'
+   카드사 거절 사유: 승인거절·거래거절·거래불가·거래정지·이용정지카드·한도초과·비밀번호오류·유효기간만료·분실신고 …
+   주의) 정상 승인 문자에도 '승인' 글자가 늘 있고, 혜택 안내에 '할인한도 초과'가 붙는 경우가 있어
+   거래가 성립되지 않았다고 단정하는 문구만 골라 잡고, 할인·적립 한도 이야기는 거절로 보지 않습니다. */
+const DECLINE_RES = [
+  /(승인|거래|결제|사용)\s*거절/,                         /* 승인거절·거래거절·결제거절 */
+  /(승인|거래|결제)\s*거부/,
+  /(승인|거래|결제|사용)\s*불가/,
+  /(승인|거래|결제)\s*실패/,
+  /(거래|이용|카드|사용)\s*정지/,
+  /잔액\s*(?:이|가)?\s*부족/,
+  /비밀번호\s*(?:오류|틀림|불일치|초과|입력\s*횟수)/,
+  /유효\s*기간\s*만료/,
+  /한도\s*(?:를)?\s*초과/,
+  /거절/,                                                /* 그 밖의 '…거절되었습니다' */
+  /거부/
+];
+const BENEFIT_BEFORE_RE = /(할인|혜택|적립|캐시백|포인트|마일리지|마일|무이자|이벤트|프로모션)\s*$/;
+function declinedReasonOf(t){
+  const s = stripNoticeTail(String(t == null ? '' : t)).replace(INVISIBLE_RE, ' ');
+  const words = [];
+  for (const re of DECLINE_RES){
+    const g = new RegExp(re.source, 'g');
+    let m;
+    while ((m = g.exec(s))){
+      if (/^한도/.test(m[0]) && BENEFIT_BEFORE_RE.test(s.slice(Math.max(0, m.index - 12), m.index))) continue;
+      const w = m[0].replace(/\s+/g, '');
+      if (/^거[절부]$/.test(w) && words.some(x => x.indexOf(w) >= 0)) continue;   /* '승인거절'을 이미 잡았으면 '거절'은 빼기 */
+      if (words.indexOf(w) < 0) words.push(w);
+      if (words.length >= 3) break;
+    }
+    if (words.length >= 3) break;
+  }
+  return words.join(' / ');
 }
 
 /* 알림 제목이 함께 들어올 때 남는 보이지 않는 유니코드(방향 제어 U+202A~202E·격리 U+2066~2069·제로폭 U+200B~200F·BOM)와
@@ -574,6 +612,9 @@ function parseSms(title, text, nowMs, hints){
   const raw = normSms((title ? title + '\n' : '') + (text || ''));
   if (!raw.trim()) return {skip: 'empty'};
   if (/메시지\s*전송\s*테스트/.test(raw)) return {skip: 'no_keyword', detail: 'test_message'};
+  /* 거절 문자는 '승인'·'결제' 글자가 있어도 거래가 아니므로 승인으로 읽기 전에 먼저 넘깁니다 */
+  const declined = declinedReasonOf(raw);
+  if (declined) return {skip: 'declined', reason: 'declined', detail: declined};
   if (!KEYWORD_RE.test(raw)) return {skip: 'no_keyword'};
 
   /* 1) 우리은행 입출금 — 055*** 계좌만 */
@@ -843,6 +884,7 @@ async function handleIngest(request, env){
       '',
       '카드 승인·취소 → data/YYYY-MM.json (결제월: 전월 13일~당월 12일)',
       '　· 편의점(GS25·CU·세븐일레븐·이마트24 등) 4,800원 = 용돈 · 테리아 구매 (2026-12-05)',
+      '　· 승인거절/이용정지 거절 문자 무시 (2026-12-05)',
       '우리은행 055*** · 토스뱅크 입출금 → data/bank-YYYY-MM.json',
       '중복·광고·제외계좌는 200 {ok:true, skipped:"..."} 로 조용히 넘어갑니다.'
     ].join('\n');
@@ -859,7 +901,7 @@ async function handleIngest(request, env){
   if (!safeEqual(key, env.INGEST_KEY)) return json({ok: false, error: '인증 실패 — X-Ingest-Key 를 확인하세요'}, request, 401);
 
   const parsed = parseSms(body.title, body.text, Date.now(), cardHints(env));
-  if (parsed.skip) return json({ok: true, skipped: parsed.skip, detail: parsed.detail || undefined}, request, 200);
+  if (parsed.skip) return json({ok: true, skipped: parsed.skip, reason: parsed.reason || undefined, detail: parsed.detail || undefined}, request, 200);
 
   parsed.month = parsed.kind === 'card' ? billingMonthOf(parsed.date) : parsed.date.slice(0, 7);
   if (parsed.kind === 'card'){
