@@ -459,6 +459,16 @@ const FALLBACK_RULES = [
   {category: '생활비', keywords: ['쿠팡'], min: null, max: 99999},
   {category: '기타', keywords: ['쿠팡'], min: 100000, max: null}
 ];
+/* 편의점 4,800원 = 테리아 구매 (2026-12-05 사용자 규칙)
+   GS25·CU·세븐일레븐·이마트24·미니스톱 등 편의점에서 금액이 정확히 4,800원인 결제만
+   분류 '용돈' · 비고 '테리아 구매'로 적습니다. 4,800원이 아닌 편의점 결제는 건드리지 않습니다. */
+const CONV_STORE_RE = /(GS\s*25|지에스\s*(\(?\s*GS\s*\)?)?\s*25|씨유|(^|[^A-Za-z])CU([^A-Za-z]|$)|코리아세븐|세븐일레븐|이마트\s*24|미니스톱)/i;
+const CONV_4800_MEMO = '테리아 구매';
+function isConv4800(merchant, amount){
+  if (Math.abs(+amount || 0) !== 4800) return false;
+  return CONV_STORE_RE.test(String(merchant == null ? '' : merchant));
+}
+
 /* 같은 결제수단을 다르게 적는 이름 (규칙 키워드 → 문자에 실제로 찍히는 말) */
 const KEYWORD_SYNONYMS = {
   '구글플레이': ['구글페이'],
@@ -728,7 +738,7 @@ function makeRow(p){
     return {
       id: rid(), month: p.month, card: p.card, date: p.date, time: p.time,
       merchant: p.merchant, amount: p.amount, category: p.category,
-      memo: (p.isCancel ? '취소 · ' : '') + stamp,
+      memo: (p.isCancel ? '취소 · ' : '') + (p.conv4800 ? CONV_4800_MEMO : stamp),
       cardName: '', payType: p.payType, excluded: false, highlight: '',
       createdAt: t, editedAt: t
     };
@@ -851,7 +861,13 @@ async function handleIngest(request, env){
   if (parsed.skip) return json({ok: true, skipped: parsed.skip, detail: parsed.detail || undefined}, request, 200);
 
   parsed.month = parsed.kind === 'card' ? billingMonthOf(parsed.date) : parsed.date.slice(0, 7);
-  if (parsed.kind === 'card') parsed.category = classify(parsed.merchant, parsed.amount, await loadRules(env));
+  if (parsed.kind === 'card'){
+    parsed.category = classify(parsed.merchant, parsed.amount, await loadRules(env));
+    if (isConv4800(parsed.merchant, parsed.amount)){
+      parsed.conv4800 = true;
+      parsed.category = '용돈';            /* 규칙 파일을 못 읽어도 4,800원 편의점은 용돈으로 */
+    }
+  }
   const res = await ingestWrite(env, parsed);
   return json(res.body, request, res.status);
 }
