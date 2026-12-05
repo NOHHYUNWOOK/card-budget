@@ -189,6 +189,11 @@ html{zoom:var(--ui-zoom,1)}
   .jumpnav{gap:2px}
   .jumpnav button{padding:5px 6px}
 }
+/* 345px 이하 — 화면 배율(앱 기본 109%)로 더 좁아진 화면에서도 바로가기 7개가 한 줄에 (2026-12-05) */
+@media (max-width:345px){
+  .jumpnav{gap:1px}
+  .jumpnav button{padding:5px 5px;font-size:11.8px}
+}
 /* 바로가기로 이동한 패널을 잠깐 표시 */
 .jumpflash{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 1px #b9cdf7!important;transition:box-shadow .25s}
 .card,main > section{scroll-margin-top:calc(var(--hdr,72px) + 12px)}
