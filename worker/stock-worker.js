@@ -994,7 +994,8 @@ async function garminToken(env, force){
     method: 'POST',
     headers: {'Authorization': 'ApiKey ' + env.GARMIN_API_KEY, 'Accept': '*/*'}
   });
-  if (!r.ok) throw new Error('가민 토큰 발급 실패 (HTTP ' + r.status + ')');
+  if (!r.ok) throw new Error('가민 토큰 발급 실패 (HTTP ' + r.status + ')' +
+    ((r.status === 401 || r.status === 403) ? ' — Personal API 키가 만료·삭제됐는지 확인해 주세요' : ''));
   const txt = String(await r.text() || '').trim().replace(/^"|"$/g, '');
   if (!txt || txt.length < 40 || !/^[A-Za-z0-9_.\-]+$/.test(txt))
     throw new Error('가민 토큰 응답을 읽지 못했습니다');
