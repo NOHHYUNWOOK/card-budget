@@ -1056,21 +1056,23 @@ function mapActivity(a){
   if (gct !== null && gct > 0 && gct < 10) gct = gct * 1000;
   const gas = num(a.avgGradeAdjustedSpeed);
   const pwr = num(a.avgPower);
+  const cal = num(a.calories) !== null ? num(a.calories)
+            : (num(a.activeCalories) !== null ? num(a.activeCalories) : num(a.caloriesEstimated));
   return {
     date: when.date, time: when.time, type: type, title: type,
     km: r2(km), sec: sec, pace: Math.round(sec / km),
-    hr: r1(a.averageHR), hrMax: r1(a.maxHR), cal: r1(a.calories),
+    hr: r1(a.averageHR), hrMax: r1(a.maxHR), cal: r1(cal),
     cad: r1(a.averageRunningCadenceInStepsPerMinute), cadMax: r1(a.maxRunningCadenceInStepsPerMinute),
     stride: r2(stride), vr: r1(a.avgVerticalRatio), vo: r1(vo), gct: ri(gct),
     gap: (gas !== null && gas > 0) ? Math.round(1000 / gas) : null,
-    np: null, tss: null,
+    np: ri(a.normPower), tss: r1(a.trainingStressScore),
     pwr: ri(pwr), pwrMax: ri(a.maxPower), te: r1(a.aerobicTrainingEffect),
     steps: ri(a.steps),
     elev: ri(a.elevationGain), elevLoss: ri(a.elevationLoss),
     elevMin: ri(a.minElevation), elevMax: ri(a.maxElevation),
     tempMin: ri(a.minTemperature), tempMax: ri(a.maxTemperature),
     moving: ri(a.movingDuration), elapsed: ri(a.elapsedDuration),
-    laps: null, bestLap: null, bb: null
+    laps: ri(a.lapCount), bestLap: null, bb: null
   };
 }
 /* 같은 러닝인가 — (날짜·시각) 또는 (날짜·거리 0.02km 이내·시간 2초 이내) */
