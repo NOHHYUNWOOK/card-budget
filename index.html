@@ -2221,6 +2221,18 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .run-perseg button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-size:13px;font-weight:750;color:#5b6473;transition:.15s}
 .run-perseg button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(16,24,40,.14)}
 .run-range{font-size:11.5px;font-weight:650;color:var(--ink2);line-height:1.55;word-break:keep-all}
+/* 기간 줄 오른쪽의 🔄 가민 동기화 — 344px 폰에서도 기간 글씨가 줄바꿈될 뿐 버튼은 잘리지 않게 (2026-12-06) */
+.run-rangerow{display:flex;align-items:flex-start;gap:8px}
+.run-rangerow .run-range{flex:1 1 auto;min-width:0}
+.run-syncbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;border:1px solid #cfd8e6;background:#fff;color:#1d4ed8;
+  border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:800;line-height:1.2;white-space:nowrap;
+  box-shadow:0 1px 2px rgba(16,24,40,.06);transition:background .15s,border-color .15s}
+.run-syncbtn .ic{display:block;font-size:12px;line-height:1}
+.run-syncbtn:hover{background:#f4f7ff;border-color:#b9cdf7}
+.run-syncbtn:active{transform:scale(.97)}
+.run-syncbtn:disabled{opacity:.8;color:#5b6473;border-color:#e2e7ef;background:#f7f8fb;box-shadow:none}
+.run-syncbtn.busy .ic{animation:spin .9s linear infinite}
+@media (max-width:380px){.run-syncbtn{padding:5px 8px;font-size:11px}}
 /* 요약 네 칸 아래 — 직전 기간 대비 증감 (양수 파랑 · 음수 빨강 · 0/자료없음 회색, 2026-11-30 요청) */
 .run-kpi .s.cmp-up{color:#1d4ed8;font-weight:800}
 .run-kpi .s.cmp-dn{color:#d92d20;font-weight:800}
@@ -3166,7 +3178,12 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <button type="button" data-run-period="year" aria-selected="false">올해</button>
       <button type="button" data-run-period="all" aria-selected="false">전체</button>
     </nav>
-    <div class="run-range" id="runRange">가민 자료를 불러오는 중…</div>
+    <!-- 기간 줄 오른쪽 — 🔄 가민 동기화 (2026-12-06 요청). 페이지를 열 때·러닝 탭에 들어올 때도 5분에 한 번 조용히 자동으로 시도합니다. -->
+    <div class="run-rangerow">
+      <div class="run-range" id="runRange">가민 자료를 불러오는 중…</div>
+      <button type="button" class="run-syncbtn" id="runGarminSync" title="가민 커넥트에서 새 러닝 기록을 받아옵니다"
+              aria-label="가민 동기화 — 새 러닝 기록 받아오기"><span class="ic" aria-hidden="true">🔄</span> 가민 동기화</button>
+    </div>
     <div class="run-kpis" id="runKpis"></div>
   </section>
 
@@ -13094,6 +13111,8 @@ function setView(v, quiet){
   if (v === 'stock' && typeof stkEnterTab === 'function') stkEnterTab();
   syncStkStuck();              /* 주식 소메뉴 고정 그림자 (2026-12-04) */
   if (v === 'run' && typeof runRender === 'function') runRender();   /* 🏃 러닝 탭 (2026-11-29) */
+  /* 러닝 탭에 들어올 때 가민 자동 동기화 — 5분 쿨다운 (2026-12-06) */
+  if (v === 'run' && typeof runGarminSync === 'function') runGarminSync({auto: true});
 }
 
 /* ---------------- 현금 화면 ---------------- */
@@ -18147,12 +18166,13 @@ const RUN_KEY = 'cardLedger.running.v1';
 const RUN_UI_KEY = 'cardLedger.running.ui.v1';
 let RUN = {runs: [], pb: {}, updatedAt: '', count: 0, period: {}, totals: {}};
 /* from·to — 주요 관심사 달력에서 고른 기간(YYYY-MM-DD). 비어 있으면 전체 (2026-11-30) */
-let RUN_UI = {period: 'today', mainMetric: 'pace', mainGran: 'month', detail: 'cad', calMonth: '', day: '', from: '', to: ''};
+let RUN_UI = {period: 'today', mainMetric: 'km', mainGran: 'month', detail: 'cad', calMonth: '', day: '', from: '', to: '', ver: 2};
 
+/* 📊 주요 관심사 지표 버튼 — 총 거리를 맨 앞·기본 선택으로 (2026-12-06 요청) */
 const RUN_METRICS = [
+  ['km', '총 거리', '#12a150'],
   ['pace', '평균 페이스', '#2f6fed'],
   ['hr', '평균 심박수', '#e5484d'],
-  ['km', '총 거리', '#12a150'],
   ['sec', '총 시간', '#7c5cf0']
 ];
 const RUN_DETAILS = [
@@ -18217,13 +18237,19 @@ function runLoad(){
     const j = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
     if (j && Array.isArray(j.runs)) RUN = j;
   } catch(e){}
+  let storedUiVer = 0;
   try {
     const u = JSON.parse(localStorage.getItem(RUN_UI_KEY) || 'null');
-    if (u && typeof u === 'object') RUN_UI = Object.assign(RUN_UI, u);
+    if (u && typeof u === 'object'){ RUN_UI = Object.assign(RUN_UI, u); storedUiVer = +u.ver || 0; }
   } catch(e){}
   /* 예전 저장값(요약 기간 '일별'=day)이 남아 있어도 새 버튼에 맞춰 정리합니다 (2026-11-30) */
   if (RUN_UI.period === 'day') RUN_UI.period = 'today';
   if (!RUN_PERIOD_LABEL[RUN_UI.period]) RUN_UI.period = 'today';
+  /* 2026-12-06 — 📊 주요 관심사 기본 지표를 '총 거리'로. 예전 저장값(기본이던 평균 페이스)은 한 번만 되돌리고,
+     이후에 사용자가 고른 지표는 ver 2 로 남아 그대로 유지됩니다. */
+  if (storedUiVer !== 2){ RUN_UI.mainMetric = 'km'; RUN_UI.ver = 2; runSaveUi(); }
+  if (!RUN_METRICS.some(m=> m[0] === RUN_UI.mainMetric)) RUN_UI.mainMetric = 'km';
+  runGsLoad();   /* 가민 자동 동기화 마지막 시각 (2026-12-06) */
   /* 기간 선택 값 정리 — 형식이 틀리면 버리고, 시작일이 종료일보다 뒤면 서로 바꿉니다 (2026-11-30) */
   const okDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !!runParseDay(v);
   RUN_UI.from = okDay(RUN_UI.from) ? String(RUN_UI.from) : '';
@@ -18247,6 +18273,82 @@ async function runRemotePull(){
     if (rT >= lT){ RUN = f.json; runSave(); if (VIEW === 'run') runRender(); return true; }
   } catch(e){}
   return false;
+}
+
+/* ---------- 🔄 가민 동기화 — Worker POST /garmin-sync (2026-12-06) ----------
+   버튼을 누르면 Worker 가 가민 Personal API 에서 최근 러닝을 받아 비공개 running.json 에 더하고,
+   갱신된 자료를 그대로 돌려줍니다. 페이지를 열 때·러닝 탭에 들어올 때도 5분에 한 번 조용히 시도합니다.
+   · 자동: 새 기록이 있을 때만 화면을 갱신하고 알립니다 (없음·키 미설정은 조용히 넘어감).
+   · 버튼: 쿨다운과 상관없이 바로 실행하고 결과를 알립니다. */
+const RUN_GS_AUTO_KEY = 'cardLedger.running.gsyncAt';
+const RUN_GS_COOLDOWN = 5 * 60 * 1000;
+let RUN_GS = {busy: false, ready: false, lastAutoAt: 0, keyMissing: false};
+
+function runGsLoad(){
+  try { RUN_GS.lastAutoAt = +localStorage.getItem(RUN_GS_AUTO_KEY) || 0; } catch(e){ RUN_GS.lastAutoAt = 0; }
+}
+function runGsMarkAuto(){
+  RUN_GS.lastAutoAt = Date.now();
+  try { localStorage.setItem(RUN_GS_AUTO_KEY, String(RUN_GS.lastAutoAt)); } catch(e){}
+}
+/* 자동 시도 조건 — 앱의 자동 동기화와 같은 조건(주소·토큰·자동 켜짐)이고, 키가 없다고 확인된 뒤에는 조용히 쉽니다 */
+function runGsAutoAllowed(){
+  return !!(SYNC.token && SYNC.autoOn && (SYNC.urls || []).length && !RUN_GS.keyMissing);
+}
+function runGsBtn(busy){
+  const b = $('#runGarminSync'); if (!b) return;
+  b.disabled = !!busy;
+  b.classList.toggle('busy', !!busy);
+  b.innerHTML = busy ? '<span class="ic" aria-hidden="true">🔄</span> 동기화 중…'
+                     : '<span class="ic" aria-hidden="true">🔄</span> 가민 동기화';
+}
+async function runGarminSync(opts){
+  const auto = !!(opts && opts.auto);
+  if (RUN_GS.busy) return;
+  if (auto){
+    if (!RUN_GS.ready || !runGsAutoAllowed()) return;
+    if (Date.now() - (RUN_GS.lastAutoAt || 0) < RUN_GS_COOLDOWN) return;
+    runGsMarkAuto();                 /* 실패해도 5분은 다시 두드리지 않습니다 */
+  } else if (!SYNC.token){
+    toast('먼저 ⚙ 설정 → 동기화에 GitHub 토큰을 넣어 주세요', 4000);
+    return;
+  }
+  const base = (typeof stkWorkerBase === 'function') ? stkWorkerBase() : '';
+  if (!base){ if (!auto) toast('Worker 주소가 없습니다 — ⚙ 설정 → 동기화', 4000); return; }
+  RUN_GS.busy = true; runGsBtn(true);
+  const ctl = new AbortController();
+  const timer = setTimeout(()=>{ try { ctl.abort(); } catch(e){} }, 25000);
+  let res = null, data = null;
+  try {
+    res = await fetch(base + '/garmin-sync', {
+      method: 'POST', cache: 'no-store', signal: ctl.signal,
+      headers: {'Authorization': 'Bearer ' + SYNC.token, 'Content-Type': 'application/json'},
+      body: '{}'
+    });
+    const txt = await res.text();
+    try { data = JSON.parse(txt); } catch(e){ data = null; }
+  } catch(e){
+    clearTimeout(timer); RUN_GS.busy = false; runGsBtn(false);
+    if (!auto) toast('가민 동기화 실패: ' + ((e && e.name === 'AbortError') ? '시간이 초과되었습니다' : ((e && e.message) || '연결 오류')), 4500);
+    return;
+  }
+  clearTimeout(timer); RUN_GS.busy = false; runGsBtn(false);
+  if (data && data.error === 'garmin_key_missing'){
+    RUN_GS.keyMissing = true;        /* 키를 넣기 전까지 자동 시도는 하지 않습니다 */
+    if (!auto) toast('가민 API 키 설정이 필요합니다 — Worker에 GARMIN_API_KEY를 넣어 주세요', 5000);
+    return;
+  }
+  if (!res.ok || !data || !data.ok){
+    if (!auto) toast('가민 동기화 실패: ' + ((data && (data.message || data.error)) || ('HTTP ' + res.status)), 4500);
+    return;
+  }
+  if (data.added > 0 && data.running && Array.isArray(data.running.runs)){
+    RUN = data.running; runSave();
+    if (VIEW === 'run') runRender();
+    toast('새 러닝 ' + data.added + '건이 반영되었어요!', 3500);
+    return;
+  }
+  if (!auto) toast('새로운 러닝 기록이 없습니다. (가민 앱에서 시계 동기화를 먼저 해 주세요)', 4200);
 }
 
 /* ---------- 집계 ---------- */
@@ -19190,6 +19292,9 @@ function runBind(){
     if (card && card.scrollIntoView) card.scrollIntoView({behavior: 'smooth', block: 'center'});
     const f = $('#runRangeFrom'); if (f && f.focus) f.focus({preventScroll: true});
   });
+  /* 🔄 가민 동기화 버튼 (2026-12-06) */
+  const gsb = $('#runGarminSync');
+  if (gsb) gsb.addEventListener('click', ()=> runGarminSync());
   const prev = $('#runCalPrev'), next = $('#runCalNext'), sel = $('#runCalMonth');
   const shift = k => {
     const keys = runMonthKeys();
@@ -19677,6 +19782,9 @@ function ibBind(){
   if (SYNC.urls.length && SYNC.autoOn) runSync(true);
   stkBind();                       /* 📈 주식 탭 — 소메뉴·설정 창·기간 버튼 (2026-11-27) */
   runBind();                       /* 🏃 러닝 탭 — 기간·지표·달력 (2026-11-29) */
+  /* 🔄 가민 동기화 — 페이지를 열면 한 번, 새 기록이 있을 때만 알립니다 (2026-12-06) */
+  RUN_GS.ready = true;
+  if (runGsAutoAllowed()) setTimeout(()=> runGarminSync({auto: true}), 1500);
   ibBind();                        /* 🏋️ 인바디 패널 — 항목 버튼·기타 칩 (2026-11-30) */
   planBind();                      /* 💼 월급 기준 지출계획 — 항목 추가·수정·삭제 (2026-12-02) */
   stkTimerSet();
@@ -19687,6 +19795,7 @@ function ibBind(){
   document.addEventListener('visibilitychange', ()=>{
     if (document.hidden){ flushNowIfPending(); return; }   /* 수정 뒤 탭을 닫거나 앱을 옮겨도 놓치지 않게 (2026-11-26) */
     if (SYNC.urls.length && SYNC.autoOn) runSync(true);
+    runGarminSync({auto: true});   /* 앱으로 돌아왔을 때도 가민 자동 동기화 (5분 쿨다운, 2026-12-06) */
     if (!document.hidden && document.body.getAttribute('data-view') === 'stock') stkRefreshQuotes();
   });
   window.addEventListener('pagehide', flushNowIfPending);   /* 창을 닫는 순간에도 바로 올립니다 */

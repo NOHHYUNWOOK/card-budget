@@ -10,6 +10,7 @@
  *   .../history?symbol=005930.KS&range=5y                           → 5년 일별 종가
  *   .../history?symbols=379800.KS,360750.KS&range=5y                → 여러 종목 한 번에
  *   POST .../ingest                                                 → 카드·은행 알림 실시간 반영 (2026-11-27 추가)
+ *   POST .../garmin-sync                                            → 러닝 탭 [🔄 가민 동기화] (2026-12-06 추가)
  *
  * 시세 출처: Yahoo Finance(전 세계) → 실패하면 국내는 네이버 금융, 미국은 네이버 해외주식으로 대체.
  * 응답은 10초(시세)·6시간(과거 일봉) 동안 메모리에 캐시해 호출량을 줄입니다.
@@ -17,6 +18,10 @@
  * 실시간 반영(/ingest)은 아래 환경변수를 씁니다 — 코드에는 값이 없습니다.
  *   GITHUB_TOKEN : NOHHYUNWOOK/card-budget-data (비공개) Contents 읽기·쓰기 토큰
  *   INGEST_KEY   : 폰(MacroDroid)이 함께 보내는 비밀 문자열
+ *
+ * 가민 동기화(/garmin-sync)는 아래 환경변수를 더 씁니다.
+ *   GARMIN_API_KEY : Garmin Connect 웹 → Personal API Key 에서 만든 개인 키
+ *   (GITHUB_TOKEN 이 없으면 요청에 함께 온 사용자의 GitHub 토큰을 대신 씁니다)
  */
 
 const ALLOWED_ORIGIN = [
@@ -37,7 +42,7 @@ function corsHeaders(req){
   return {
     'Access-Control-Allow-Origin': ok ? origin : '*',
     'Access-Control-Allow-Methods': 'GET,HEAD,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,X-Ingest-Key',
+    'Access-Control-Allow-Headers': 'Content-Type,X-Ingest-Key,Authorization',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
@@ -916,6 +921,273 @@ async function handleIngest(request, env){
   return json(res.body, request, res.status);
 }
 
+/* ============================================================
+   가민 러닝 동기화 — POST /garmin-sync  (2026-12-06)
+   ------------------------------------------------------------
+   웹앱 🏃 러닝 탭의 [🔄 가민 동기화] 버튼이 이 주소를 부릅니다.
+     POST /garmin-sync      헤더 Authorization: Bearer <github_token>
+   · 토큰의 GitHub 계정이 NOHHYUNWOOK 인지 api.github.com/user 로 확인합니다(토큰별 5분 캐시).
+   · 가민 Personal API 키(env.GARMIN_API_KEY)로 액세스 토큰을 받아(23시간 캐시) 최근 활동 30건을 읽고,
+     러닝 계열만 골라 비공개 저장소 data/running.json 에 없는 기록만 더합니다.
+   · 더한 기록이 있으면 count·totals·period·updatedAt·pb 를 다시 계산해 커밋하고 갱신된 running 을 돌려줍니다.
+
+   응답
+     200 {ok:true, added:N, addedRuns:[…], running:{…}}  → 새 기록 반영
+     200 {ok:true, added:0, count, message:'새로운 러닝 기록이 없습니다.'}
+     401 / 403                                          → GitHub 토큰 확인 실패 / 다른 계정
+     503 {ok:false, error:'garmin_key_missing'}          → Worker 에 GARMIN_API_KEY 없음
+   ============================================================ */
+
+const GARMIN_BASE = 'https://personal.connectapi.garmin.com';
+const GARMIN_TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/token';
+const RUNNING_PATH = 'data/running.json';
+const GARMIN_TOKEN_TTL = 23 * 60 * 60 * 1000;   /* 액세스 토큰 24시간 → 여유 있게 23시간 */
+const GH_USER_TTL = 5 * 60 * 1000;
+/* 러닝 계열만 — 근력·계단·사이클·수영 등은 빼고, 앱에 이미 있던 한국어 이름을 씁니다 */
+const RUN_TYPE_KO = {
+  running: '러닝',
+  indoor_running: '실내 달리기',
+  treadmill_running: '트레드밀 러닝',
+  track_running: '트랙 러닝',
+  trail_running: '트레일 러닝'
+};
+function shortHash(s){
+  let h = 2166136261;
+  const t = String(s || '');
+  for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = (h * 16777619) >>> 0; }
+  return h.toString(36);
+}
+function r1(v){ const n = num(v); return n === null ? null : Math.round(n * 10) / 10; }
+function r2(v){ const n = num(v); return n === null ? null : Math.round(n * 100) / 100; }
+function ri(v){ const n = num(v); return n === null ? null : Math.round(n); }
+function fmtPaceSec(sec){ const s = Math.round(+sec || 0); return Math.floor(s / 60) + ':' + pad2(s % 60); }
+function kstIsoNow(){
+  return new Date(Date.now() + KST_MS).toISOString().replace(/\.\d+Z$/, '') + '+09:00';
+}
+
+/* GitHub 계정 확인 — 토큰마다 5분 캐시 */
+async function ghWhoami(token){
+  const key = 'ghauth:' + shortHash(token);
+  const hit = MEM.get(key);
+  if (hit && Date.now() - hit.at < GH_USER_TTL) return hit.data;
+  const r = await upstream('https://api.github.com/user', {
+    headers: {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'finance-garmin-sync'},
+    cache: 'no-store'
+  });
+  const data = {login: '', status: r.status};
+  if (r.ok){
+    let j = null;
+    try { j = await r.json(); } catch (e){}
+    data.login = String((j && j.login) || '');
+    if (data.login) MEM.set(key, {at: Date.now(), data: data});
+  }
+  return data;
+}
+
+/* 가민 Personal API 액세스 토큰 — 응답 본문이 JSON 이 아니라 JWT 문자열 그대로입니다 */
+async function garminToken(env, force){
+  const key = 'garmin:token';
+  const hit = MEM.get(key);
+  if (!force && hit && Date.now() - hit.at < GARMIN_TOKEN_TTL) return hit.data;
+  const r = await upstream(GARMIN_BASE + GARMIN_TOKEN_PATH, {
+    method: 'POST',
+    headers: {'Authorization': 'ApiKey ' + env.GARMIN_API_KEY, 'Accept': '*/*'}
+  });
+  if (!r.ok) throw new Error('가민 토큰 발급 실패 (HTTP ' + r.status + ')');
+  const txt = String(await r.text() || '').trim().replace(/^"|"$/g, '');
+  if (!txt || txt.length < 40 || !/^[A-Za-z0-9_.\-]+$/.test(txt))
+    throw new Error('가민 토큰 응답을 읽지 못했습니다');
+  MEM.set(key, {at: Date.now(), data: txt});
+  return txt;
+}
+
+/* 최근 활동 목록 — 토큰이 만료됐으면(401) 한 번만 새로 받아 다시 시도합니다 */
+async function garminActivities(env, limit){
+  const url = GARMIN_BASE + '/activitylist-service/activities/search/activities?start=0&limit=' + Math.max(1, Math.min(100, limit || 30));
+  let tok = await garminToken(env, false);
+  let r = await upstream(url, {headers: {'Authorization': 'Bearer ' + tok, 'Accept': 'application/json'}, cache: 'no-store'});
+  if (r.status === 401 || r.status === 403){
+    tok = await garminToken(env, true);
+    r = await upstream(url, {headers: {'Authorization': 'Bearer ' + tok, 'Accept': 'application/json'}, cache: 'no-store'});
+  }
+  if (!r.ok) throw new Error('가민 활동 조회 실패 (HTTP ' + r.status + ')');
+  const j = await r.json();
+  if (Array.isArray(j)) return j;
+  return (j && Array.isArray(j.activityList)) ? j.activityList : [];
+}
+function isRunningActivity(a){
+  const tk = String((a && a.activityType && a.activityType.typeKey) || '').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(RUN_TYPE_KO, tk);
+}
+/* 기기 현지 시각(한국) — startTimeLocal 'YYYY-MM-DD HH:MM:SS'. 없으면 GMT 에 +9시간 */
+function garminWhen(a){
+  const local = String((a && a.startTimeLocal) || '');
+  let m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(local);
+  if (m) return {date: m[1] + '-' + m[2] + '-' + m[3], time: m[4] + ':' + m[5]};
+  const gmt = String((a && a.startTimeGMT) || '');
+  m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/.exec(gmt);
+  if (!m) return null;
+  const t = Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + 'Z');
+  if (!isFinite(t)) return null;
+  const d = new Date(t + KST_MS);
+  return {date: d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()),
+          time: pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes())};
+}
+/* 가민 활동 1건 → running.json 의 한 줄 (단위는 기존 파일과 같게: km·초·m·cm·ms) */
+function mapActivity(a){
+  const when = garminWhen(a);
+  if (!when) return null;
+  const distM = num(a && a.distance);
+  if (distM === null || distM <= 0) return null;
+  const km = distM / 1000;
+  const sec = Math.round(num(a.duration) || 0);
+  if (sec <= 0) return null;
+  const tk = String((a.activityType && a.activityType.typeKey) || '').toLowerCase();
+  const type = RUN_TYPE_KO[tk] || '러닝';
+  /* 보폭은 m — 가민이 cm 로 주면(3m 초과) 100으로 나눕니다 */
+  let stride = num(a.avgStrideLength);
+  if (stride !== null && stride > 3) stride = stride / 100;
+  /* 상하 진동은 cm — 가민이 mm 로 주면(30 초과) 10으로 나눕니다 */
+  let vo = num(a.avgVerticalOscillation);
+  if (vo !== null && vo > 30) vo = vo / 10;
+  /* 지면 접촉 시간은 ms — 초 단위(10 미만)로 오면 1000을 곱합니다 */
+  let gct = num(a.avgGroundContactTime);
+  if (gct !== null && gct > 0 && gct < 10) gct = gct * 1000;
+  const gas = num(a.avgGradeAdjustedSpeed);
+  const pwr = num(a.avgPower);
+  return {
+    date: when.date, time: when.time, type: type, title: type,
+    km: r2(km), sec: sec, pace: Math.round(sec / km),
+    hr: r1(a.averageHR), hrMax: r1(a.maxHR), cal: r1(a.calories),
+    cad: r1(a.averageRunningCadenceInStepsPerMinute), cadMax: r1(a.maxRunningCadenceInStepsPerMinute),
+    stride: r2(stride), vr: r1(a.avgVerticalRatio), vo: r1(vo), gct: ri(gct),
+    gap: (gas !== null && gas > 0) ? Math.round(1000 / gas) : null,
+    np: null, tss: null,
+    pwr: ri(pwr), pwrMax: ri(a.maxPower), te: r1(a.aerobicTrainingEffect),
+    steps: ri(a.steps),
+    elev: ri(a.elevationGain), elevLoss: ri(a.elevationLoss),
+    elevMin: ri(a.minElevation), elevMax: ri(a.maxElevation),
+    tempMin: ri(a.minTemperature), tempMax: ri(a.maxTemperature),
+    moving: ri(a.movingDuration), elapsed: ri(a.elapsedDuration),
+    laps: null, bestLap: null, bb: null
+  };
+}
+/* 같은 러닝인가 — (날짜·시각) 또는 (날짜·거리 0.02km 이내·시간 2초 이내) */
+function sameRun(x, r){
+  if (!x || String(x.date || '') !== String(r.date || '')) return false;
+  if (x.time && r.time && String(x.time) === String(r.time)) return true;
+  const kx = num(x.km), kr = num(r.km), sx = num(x.sec), sr = num(r.sec);
+  return kx !== null && kr !== null && sx !== null && sr !== null &&
+         Math.abs(kx - kr) <= 0.02 && Math.abs(sx - sr) <= 2;
+}
+/* PB — 새로 더한 러닝의 구간 최고 기록(fastestSplit_*)이 기존 기록보다 빠를 때만 바꿉니다 */
+function improvePb(pb, pairs){
+  const out = (pb && typeof pb === 'object') ? JSON.parse(JSON.stringify(pb)) : {};
+  const faster = (cur, sec) => !cur || num(cur.sec) === null || sec < num(cur.sec);
+  const put = (key, sec, distKm, label, run, how) => {
+    if (!(sec > 0)) return;
+    if (!faster(out[key], sec)) return;
+    out[key] = {label: label, time: fmtPaceSec(sec), sec: Math.round(sec),
+                pace: fmtPaceSec(sec / distKm), date: run.date, how: how};
+    if (key === 'km1'){
+      out.lap = {label: '최고 랩 페이스', paceSec: Math.round(sec), date: run.date, how: '1 km 최고 기록 기준'};
+    }
+  };
+  pairs.forEach(p => {
+    const a = p.act, run = p.run;
+    put('km5', num(a.fastestSplit_5000), 5, '5 km', run, run.type);
+    put('km10', num(a.fastestSplit_10000), 10, '10 km', run, run.type);
+    put('km1', num(a.fastestSplit_1000), 1, '최고 기록 (1 km)', run, run.type);
+    put('mile', num(a.fastestSplit_1609), 1.609, '1 mi', run, run.type);
+    const km = num(run.km);
+    if (km !== null && km > 0 && (!out.longest || num(out.longest.km) === null || km > num(out.longest.km)))
+      out.longest = {label: '최장 거리', km: r2(km), date: run.date, how: run.type};
+  });
+  return out;
+}
+
+async function handleGarminSync(request, env){
+  const url = new URL(request.url);
+  if (request.method === 'GET' || request.method === 'HEAD'){
+    return new Response([
+      '가민 러닝 동기화 — POST /garmin-sync',
+      '',
+      '헤더: Authorization: Bearer <github_token>  (계정이 ' + GH_OWNER + ' 인지 확인합니다)',
+      'Worker 환경변수: GARMIN_API_KEY (가민 Personal API 키) · GITHUB_TOKEN (없으면 요청 토큰 사용)',
+      '',
+      '최근 러닝 활동만 골라 비공개 저장소 data/running.json 에 더하고 count·totals·period·pb 를 다시 계산합니다.',
+      '새 기록이 없으면 커밋하지 않고 200 {ok:true, added:0} 으로 답합니다.'
+    ].join('\n'), {status: 200, headers: Object.assign({'Content-Type': 'text/plain; charset=utf-8'}, corsHeaders(request))});
+  }
+  if (request.method !== 'POST') return json({ok: false, error: 'POST 만 지원합니다'}, request, 405);
+
+  const m = /^Bearer\s+(.+)$/i.exec(String(request.headers.get('Authorization') || '').trim());
+  if (!m) return json({ok: false, error: 'auth_required', message: 'Authorization: Bearer <github_token> 헤더가 필요합니다.'}, request, 401);
+  const userToken = m[1].trim();
+
+  let who;
+  try { who = await ghWhoami(userToken); }
+  catch (e) { return json({ok: false, error: 'auth_failed', message: 'GitHub 토큰을 확인하지 못했습니다: ' + String(e.message || e)}, request, 502); }
+  if (!who.login) return json({ok: false, error: 'auth_failed', message: 'GitHub 토큰이 올바르지 않습니다 (HTTP ' + who.status + ').'}, request, 401);
+  if (who.login !== GH_OWNER) return json({ok: false, error: 'forbidden', message: '이 토큰의 GitHub 계정(' + who.login + ')은 이 가계부의 주인이 아닙니다.'}, request, 403);
+
+  if (!env || !env.GARMIN_API_KEY)
+    return json({ok: false, error: 'garmin_key_missing', message: 'Worker에 GARMIN_API_KEY 환경변수가 설정되지 않았습니다.'}, request, 503);
+
+  const ghEnv = {GITHUB_TOKEN: (env && env.GITHUB_TOKEN) || userToken};
+
+  let acts;
+  try { acts = await garminActivities(env, 30); }
+  catch (e) { return json({ok: false, error: 'garmin_failed', message: String(e.message || e)}, request, 502); }
+
+  const pairs = [];
+  acts.forEach(a => {
+    if (!isRunningActivity(a)) return;
+    const run = mapActivity(a);
+    if (run) pairs.push({act: a, run: run});
+  });
+
+  let cur = null;
+  try { cur = await ghGetFile(ghEnv, RUNNING_PATH); }
+  catch (e) { return json({ok: false, error: 'github_read_failed', message: 'running.json 을 읽지 못했습니다: ' + String(e.message || e)}, request, 502); }
+  let doc = null;
+  if (cur){ try { doc = JSON.parse(cur.text); } catch (e) { doc = null; } }
+  if (!doc || !Array.isArray(doc.runs)){
+    doc = {version: '1.0', kind: 'running', source: 'Garmin Connect · Forerunner 265 (Personal API)',
+           updatedAt: '', period: {from: '', to: ''}, count: 0, totals: {km: 0, sec: 0}, pb: {}, runs: []};
+  }
+
+  const added = [];
+  pairs.forEach(p => {
+    if (doc.runs.some(x => sameRun(x, p.run))) return;
+    doc.runs.push(p.run);
+    added.push(p);
+  });
+  if (!added.length)
+    return json({ok: true, added: 0, count: doc.runs.length, message: '새로운 러닝 기록이 없습니다.'}, request, 200);
+
+  doc.runs.sort((a, b) => String(a.date + ' ' + (a.time || '')).localeCompare(String(b.date + ' ' + (b.time || ''))));
+  let kmSum = 0, secSum = 0;
+  doc.runs.forEach(r => { kmSum += num(r.km) || 0; secSum += num(r.sec) || 0; });
+  doc.count = doc.runs.length;
+  doc.totals = {km: Math.round(kmSum * 100) / 100, sec: Math.round(secSum)};
+  doc.period = {from: String(doc.runs[0].date || ''), to: String(doc.runs[doc.runs.length - 1].date || '')};
+  doc.pb = improvePb(doc.pb, added);
+  doc.updatedAt = kstIsoNow();
+  if (!doc.source) doc.source = 'Garmin Connect · Forerunner 265 (Personal API)';
+
+  const label = added.map(p => p.run.date + ' ' + p.run.time + ' ' + p.run.km + 'km').join(', ');
+  const put = await ghPutFile(ghEnv, RUNNING_PATH, JSON.stringify(doc), cur ? cur.sha : null,
+                             ('가민 동기화: 러닝 ' + added.length + '건 추가 — ' + label + ' (' + doc.count + '회·' + doc.totals.km + 'km)').slice(0, 200));
+  if (!put.ok)
+    return json({ok: false, error: 'github_write_failed', message: '저장하지 못했습니다: ' + put.message, conflict: !!put.conflict}, request, put.conflict ? 409 : 502);
+
+  return json({ok: true, added: added.length, addedRuns: added.map(p => p.run), count: doc.count,
+               totals: doc.totals, running: doc,
+               message: '새 러닝 ' + added.length + '건이 반영되었습니다.'}, request, 200);
+}
+
 export default {
   async fetch(request, env){
     const url = new URL(request.url);
@@ -924,6 +1196,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, '');
     try {
       if (path === '/ingest') return await handleIngest(request, env || {});
+      if (path === '/garmin-sync') return await handleGarminSync(request, env || {});
       if (request.method !== 'GET' && request.method !== 'HEAD')
         return json({ok: false, error: '이 경로는 GET 만 지원합니다'}, request, 405);
       if (path === '' || path === '/index.html'){
@@ -945,6 +1218,7 @@ export default {
           'GET /?test=005930.KS   ← 한 종목 시험',
           '',
           'POST /ingest   ← 폰 알림(MacroDroid)을 가계부에 실시간 반영 (X-Ingest-Key 필요)',
+          'POST /garmin-sync ← 🏃 러닝 탭 [🔄 가민 동기화] (Authorization: Bearer <github_token>, GARMIN_API_KEY 필요)',
           '',
           '웹앱 ⚙ 설정 → 동기화 → 주식 시세 서버 주소에 이 Worker 주소를 넣으면 앱이 10초마다 시세를 받아옵니다.'
         ].join('\n');
