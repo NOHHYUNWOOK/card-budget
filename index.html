@@ -10156,7 +10156,7 @@ async function pushSettings(){
       return remote.json;
     }
     const r = await ghPutFileObj(path, snap, remote && remote.sha, '웹앱 설정(한도·목표·분류) 반영');
-    if (r.ok) return snap;
+    if (r.ok){ fsyncNotePut(path, r.json && r.json.content && r.json.content.sha, snap); return snap; }
     if (r.conflict && attempt === 0){ remote = await ghGetFileObj(path); continue; }
     const err = new Error(r.message || ('HTTP ' + r.status));
     err.status = r.status; err.readonly = !!r.readonly;
@@ -10472,6 +10472,10 @@ const FSYNC_KEY = LS_KEY + '.filesync';
 const FSYNC_POOL = 6;                        /* 동시에 내려받는 파일 수 */
 let FSYNC = null;                            /* {root, files:{'2026-11.json':{sha, json}}} */
 let FSYNC_STAT = {downloaded:0, cached:0};    /* 이번 동기화에서 새로 받은/캐시로 건넌 파일 수 */
+/* settings·stocks·running·inbody 는 달 파일과 달리 폴더 목록에서 빠져 있어(settings) 따로 받아 왔습니다.
+   이제 폴더 목록의 파일별 sha 로 이 네 파일도 함께 건너뜁니다 (2026-12-07) */
+const FSYNC_SINGLES = ['settings.json', 'stocks.json', 'running.json', 'inbody.json'];
+let FSYNC_LIST = {};                         /* 이번 동기화의 폴더 목록 sha — {'settings.json': sha, …} */
 
 function fsyncLoad(root){
   if (FSYNC && FSYNC.root === root) return FSYNC;
@@ -10496,7 +10500,51 @@ function fsyncSave(){
 }
 function fsyncClear(){
   FSYNC = null;
+  FSYNC_LIST = {};
   try { localStorage.removeItem(FSYNC_KEY); } catch(e){}
+}
+/* 갓 받은 파일을 캐시에 넣어 둡니다 (폴더 목록과 동시에 미리 받은 경우) */
+function fsyncAdopt(g, path, f){
+  if (!g || !f || !f.sha || f.json == null) return f;
+  const name = String(path || '').split('/').pop();
+  if (FSYNC_SINGLES.indexOf(name) < 0) return f;
+  const cache = fsyncLoad(g.owner + '/' + g.repo + '/' + (g.dir || ''));
+  cache.files[name] = {sha: f.sha, json: f.json};
+  FSYNC_STAT.downloaded++;
+  fsyncSave();
+  return f;
+}
+/* 이 기기에서 올린 파일은 캐시의 sha 도 바뀐 값으로 맞춰 둡니다 — 방금 올린 파일을
+   다음 접속에서 다시 내려받지 않게 (2026-12-07). 달 파일은 서버가 합친 결과를 받아야 하므로 그대로 둡니다. */
+function fsyncNotePut(path, sha, json){
+  const g = ghParse(); if (!g) return;
+  const name = String(path || '').split('/').pop();
+  if (FSYNC_SINGLES.indexOf(name) < 0) return;
+  const cache = fsyncLoad(g.owner + '/' + g.repo + '/' + (g.dir || ''));
+  if (sha && json != null) cache.files[name] = {sha: sha, json: json};
+  else delete cache.files[name];
+  fsyncSave();
+}
+/* 한 파일만 받기 (2026-12-07)
+   · 폴더 목록에서 이미 받아 둔 파일별 sha 와 캐시가 같으면 네트워크 요청을 건너뜁니다 —
+     settings·stocks·running·inbody 도 접속할 때마다 새로 받지 않습니다.
+   · 캐시가 없거나(첫 동기화·'서버 데이터로 다시 받기') sha 가 달라졌거나 목록에 없는 파일은
+     기존처럼 ghGetFileObj 로 받습니다(없으면 null). PUT 에 쓰는 sha 도 받은 그대로 돌려줍니다. */
+async function fsyncSingleGet(g, path){
+  if (!g) return ghGetFileObj(path);
+  const name = String(path || '').split('/').pop();
+  const sha = FSYNC_LIST[name];
+  if (!sha) return ghGetFileObj(path);              /* 목록에 없는 파일 — 예전처럼 직접 받기 */
+  const cache = fsyncLoad(g.owner + '/' + g.repo + '/' + (g.dir || ''));
+  const ent = cache.files[name];
+  if (ent && ent.sha === sha && ent.json != null){ FSYNC_STAT.cached++; return {sha: ent.sha, json: ent.json}; }
+  const f = await ghGetFileObj(path);
+  if (f && f.sha && f.json != null){
+    cache.files[name] = {sha: f.sha, json: f.json};
+    FSYNC_STAT.downloaded++;
+    fsyncSave();
+  }
+  return f;
 }
 /* 작은 워커 풀 — 여러 파일을 limit 개씩 동시에 받고, 결과·오류를 받은 순서대로 돌려줍니다 */
 async function fsyncPool(items, limit, task){
@@ -10520,6 +10568,9 @@ async function fetchSyncSourceRaw(url){
     if (Array.isArray(j) && j.length && j[0] && j[0].type && j[0].path){
       const files = j.filter(x=> x.type === 'file' && /\.json$/i.test(x.name) && !/^settings\.json$/i.test(x.name));
       if (!files.length) throw new Error('폴더 안에 .json 파일이 없습니다');
+      /* 폴더 목록의 파일별 sha 를 기억 — settings·stocks·running·inbody 도 이 sha 로 비교해
+         바뀌지 않았으면 내려받지 않습니다 (2026-12-07) */
+      j.forEach(x=>{ if (x && x.type === 'file' && x.name) FSYNC_LIST[x.name] = x.sha || ''; });
       const g = ghParse();
       const root = g ? (g.owner + '/' + g.repo + '/' + (g.dir || '')) : String(url);
       const cache = fsyncLoad(root);
@@ -10566,8 +10617,9 @@ async function fetchSyncSourceRaw(url){
         });
         patchNames.forEach(n=>{ delete got[n]; });
       }
-      /* 저장소에서 사라진 파일은 캐시에서도 지웁니다 */
-      const names = new Set(files.map(f=> f.name));
+      /* 저장소에서 사라진 파일은 캐시에서도 지웁니다 — settings.json 처럼 아래 files 목록에서 빠지는
+         파일도 목록에 있으면 캐시에 남겨 다음 접속에서 다시 받지 않게 합니다 (2026-12-07) */
+      const names = new Set(j.filter(x=> x && x.type === 'file' && x.name).map(x=> x.name));
       Object.keys(cache.files).forEach(n=>{ if (!names.has(n)) delete cache.files[n]; });
       return files.map(f=> got[f.name]).filter(v=> v !== undefined);
     }
@@ -10744,10 +10796,29 @@ async function runSync(quiet){
        덮어쓰는 일을 막습니다. 올리기는 병합 뒤에 합니다 (2026-11-25) */
     const g = ghParse();
     FSYNC_STAT = {downloaded:0, cached:0};
-    /* settings.json 은 폴더 목록·파일과 동시에 요청을 보내 기다리는 시간을 겹칩니다 (2026-11-26) */
-    const setP = (g && SYNC.token) ? ghGetFileObj(settingsPath(g)).catch(()=> null) : null;
+    FSYNC_LIST = {};              /* 이번 동기화의 폴더 목록 sha — 아래 네 파일을 거를 때 씁니다 */
+    /* settings.json 은 폴더 목록에서 빠져 있어(stocks·running·inbody 는 목록에 함께 있어 아래 일괄 다운로드에 포함)
+       캐시가 없을 때만 폴더 목록과 동시에 요청을 보내기다리는 시간을 겹칩니다 (2026-12-07) */
+    let setPrefetch = null;
+    if (g && SYNC.token){
+      const cache0 = fsyncLoad(g.owner + '/' + g.repo + '/' + (g.dir || ''));
+      const ent = cache0.files['settings.json'];
+      if (!ent || ent.json == null) setPrefetch = ghGetFileObj(settingsPath(g)).catch(()=> null);
+    }
     let payloads = [];
-    for (const u of SYNC.urls) payloads = payloads.concat(await fetchSyncSource(u));
+    /* 주소가 여러 개여도 동시에 받습니다 (2026-12-07) */
+    const parts = await Promise.all(SYNC.urls.map(u=> fetchSyncSource(u)));
+    parts.forEach(ps=>{ if (Array.isArray(ps)) payloads = payloads.concat(ps); });
+    /* settings·stocks·running·inbody — 폴더 목록의 sha 와 캐시가 같으면 요청 없이 넘어가고,
+       바뀐 파일만 동시에 받아 둡니다 (예전에는 하나씩 차례로 기다렸습니다) (2026-12-07) */
+    let setF = null, stkF = null, runF = null, ibF = null;
+    if (g && SYNC.token){
+      const one = (p)=> fsyncSingleGet(g, p).catch(()=> null);
+      [setF, stkF, runF, ibF] = await Promise.all([
+        setPrefetch ? setPrefetch.then(f=> fsyncAdopt(g, settingsPath(g), f)) : one(settingsPath(g)),
+        one(stkPath(g)), one(runPath(g)), one(ibPath(g))
+      ]);
+    }
     const stats = {added:0, updated:0, pruned:0};
     let bankFiles = 0;
     BANK_PRUNE_N = 0;
@@ -10757,16 +10828,16 @@ async function runSync(quiet){
     });
     payloads.forEach(p=> mileageApply(p));
     seedCarryBudgetDefault();   /* 다른 기기 자료에 빠져 있으면 첫 달 이월금 예산을 채웁니다 */
-    /* 2) settings.json — 위에서 함께 요청해 둔 결과를 이 자리에서 반영합니다 (더 최신 쪽 채택) */
+    /* 2) settings.json — 위에서 함께 받아 둔 결과를 이 자리에서 반영합니다 (더 최신 쪽 채택) */
     let setApplied = '';
-    if (setP){
-      try { const st = await setP; if (st && st.json) setApplied = applyRemoteSettings(st.json); }
+    if (setF){
+      try { if (setF.json) setApplied = applyRemoteSettings(setF.json); }
       catch(e){ /* settings.json 이 없거나 못 읽어도 동기화는 계속합니다 */ }
     }
-    /* 주식 자료(data/stocks.json)도 같은 때 받아옵니다 (2026-11-27) */
-    if (g && SYNC.token){ try { await stkRemotePull(); } catch(e){} }
-    if (g && SYNC.token){ try { await runRemotePull(); } catch(e){} }   /* 🏃 러닝 자료 (2026-11-29) */
-    if (g && SYNC.token){ try { await ibRemotePull(); } catch(e){} }    /* 🏋️ 인바디 자료 (2026-11-30) */
+    /* 주식·러닝·인바디 자료도 위에서 받아 둔 파일을 차례로 반영합니다 (2026-11-27 · 11-29 · 11-30) */
+    if (g && SYNC.token){ try { await stkRemotePull(stkF); } catch(e){} }
+    if (g && SYNC.token){ try { await runRemotePull(runF); } catch(e){} }   /* 🏃 러닝 자료 */
+    if (g && SYNC.token){ try { await ibRemotePull(ibF); } catch(e){} }    /* 🏋️ 인바디 자료 */
     /* 3) 병합이 끝난 이 기기 상태를 올립니다 — 아직 못 올린 편집과 새로 받은 내용이 함께 저장되게 */
     let uploadErr = '';
     if (g && SYNC.token){
@@ -10862,10 +10933,11 @@ async function hardReloadFromServer(){
     const stats = {added:0, updated:0};
     payloads.forEach(p=>{ if (isBankPayload(p)){ if (applyBankPayload(p)) bankFiles++; } else mergePayload(p, stats); });
     payloads.forEach(p=> mileageApply(p));
-    /* settings.json — 이 기기 시각을 비웠으므로 서버 값이 그대로 들어옵니다 (한도·분류·규칙·하이라이트) */
+    /* settings.json — 이 기기 시각을 비웠으므로 서버 값이 그대로 들어옵니다 (한도·분류·규칙·하이라이트)
+       · 받은 파일은 캐시에도 넣어 두어 다음 접속에서 또 받지 않습니다 (2026-12-07) */
     let setApplied = '';
     if (g && SYNC.token){
-      try { const st = await ghGetFileObj(settingsPath(g)); if (st && st.json) setApplied = applyRemoteSettings(st.json); }
+      try { const st = await fsyncSingleGet(g, settingsPath(g)); if (st && st.json) setApplied = applyRemoteSettings(st.json); }
       catch(e){ /* settings.json 이 없어도 나머지는 그대로 받습니다 */ }
     }
     seedCarryBudgetDefault();
@@ -10902,7 +10974,7 @@ function refreshNow(){
 
 /* -------- sync settings tab -------- */
 function syncTabHtml(){
-  return '<p class="sec-desc">카드 내역 JSON을 비공개 저장소에 두고, 그 주소만 저장해 두면 앱을 열 때마다 최신 자료를 받아옵니다. 폴더의 <b>파일 목록(sha)을 먼저 확인</b>해 <b>바뀐 파일만</b> 다시 받고, 그대로인 파일은 이 기기에 저장해 둔 것을 써서 빨리 끝납니다(최대 6개 병렬). 여기서 추가·수정한 내역(카드 한도·목표 마일리지·분류·규칙)은 <b>고치면 바로(0.4초 뒤) 저장소에 올라가</b> 다른 기기와 양방향으로 맞춰지고, 창을 닫거나 앱을 전환할 때도 남은 변경을 올립니다.<br>'+
+  return '<p class="sec-desc">카드 내역 JSON을 비공개 저장소에 두고, 그 주소만 저장해 두면 앱을 열 때마다 최신 자료를 받아옵니다. 폴더의 <b>파일 목록(sha)을 먼저 확인</b>해 <b>바뀐 파일만</b> 다시 받고, 그대로인 파일은 이 기기에 저장해 둔 것을 써서 빨리 끝납니다(최대 6개 병렬). 설정·주식·러닝·인바디 자료도 목록의 sha 와 같으면 다시 받지 않습니다. 여기서 추가·수정한 내역(카드 한도·목표 마일리지·분류·규칙)은 <b>고치면 바로(0.4초 뒤) 저장소에 올라가</b> 다른 기기와 양방향으로 맞춰지고, 창을 닫거나 앱을 전환할 때도 남은 변경을 올립니다.<br>'+
     '이 기기에만 남은 옛 줄·중복 줄(이미 저장소에서 지운 것)은 <b>동기화할 때 서버 자료 기준으로 자동 정리</b>됩니다 — 방금 고쳐 아직 올리지 못한 줄은 그대로 둔 뒤 올립니다.</p>'+
   '<div class="field">'+
     '<label>데이터 주소 (한 줄에 하나)</label>'+
@@ -17387,10 +17459,11 @@ function stkMarkDirty(){
   if (STK_PUSH_T) clearTimeout(STK_PUSH_T);
   STK_PUSH_T = setTimeout(()=>{ STK_PUSH_T = null; stkRemotePush(); }, 900);
 }
-async function stkRemotePull(){
+async function stkRemotePull(pre){
   const g = ghParse(); if (!g) return false;
   try {
-    const f = await ghGetFileObj(stkPath(g));
+    /* pre: 동기화가 폴더 목록 sha 로 미리 받아 둔 파일(바뀐 것이 없으면 캐시) — 없으면 직접 받습니다 (2026-12-07) */
+    const f = (pre !== undefined) ? pre : await ghGetFileObj(stkPath(g));
     if (!f || !f.json) return false;
     STK_SHA = f.sha || null;
     if (STK_DIRTY) return false;                        /* 이 기기에서 아직 못 올린 편집이 있으면 그대로 둡니다 */
@@ -17406,14 +17479,16 @@ async function stkRemotePush(){
   if (!STK_DIRTY) return false;
   STK.updatedAt = nowIso();
   stkSaveLocal();
-  let res = await ghPutFileObj(stkPath(g), stkForStore(), STK_SHA, '주식 탭 자료 반영');
+  const payload = stkForStore();
+  let res = await ghPutFileObj(stkPath(g), payload, STK_SHA, '주식 탭 자료 반영');
   if (!res.ok && res.conflict){
     try { const f = await ghGetFileObj(stkPath(g)); if (f) STK_SHA = f.sha; } catch(e){}
-    res = await ghPutFileObj(stkPath(g), stkForStore(), STK_SHA, '주식 탭 자료 반영');
+    res = await ghPutFileObj(stkPath(g), payload, STK_SHA, '주식 탭 자료 반영');
   }
   if (res.ok){
     STK_DIRTY = false;
     if (res.json && res.json.content) STK_SHA = res.json.content.sha;
+    fsyncNotePut(stkPath(g), STK_SHA, payload);
     return true;
   }
   return false;
@@ -18263,10 +18338,10 @@ function runSaveUi(){ try { localStorage.setItem(RUN_UI_KEY, JSON.stringify(RUN_
 function runPath(g){ return (g.dir ? g.dir + '/' : '') + 'running.json'; }
 
 /* 🔄 동기화할 때 비공개 저장소에서 러닝 자료를 받아옵니다 (읽기 전용) */
-async function runRemotePull(){
+async function runRemotePull(pre){
   const g = ghParse(); if (!g) return false;
   try {
-    const f = await ghGetFileObj(runPath(g));
+    const f = (pre !== undefined) ? pre : await ghGetFileObj(runPath(g));
     if (!f || !f.json || !Array.isArray(f.json.runs)) return false;
     const rT = Date.parse(f.json.updatedAt || '') || 0;
     const lT = Date.parse(RUN.updatedAt || '') || 0;
@@ -19346,10 +19421,10 @@ function ibSave(){ try { localStorage.setItem(IB_KEY, JSON.stringify(IB)); } cat
 function ibSaveUi(){ try { localStorage.setItem(IB_UI_KEY, JSON.stringify(IB_UI)); } catch(e){} }
 function ibPath(g){ return (g.dir ? g.dir + '/' : '') + 'inbody.json'; }
 /* 🔄 동기화 때 비공개 저장소에서 인바디 자료를 받아옵니다 */
-async function ibRemotePull(){
+async function ibRemotePull(pre){
   const g = ghParse(); if (!g) return false;
   try {
-    const f = await ghGetFileObj(ibPath(g));
+    const f = (pre !== undefined) ? pre : await ghGetFileObj(ibPath(g));
     if (!f || !f.json || !Array.isArray(f.json.metrics)) return false;
     const rT = Date.parse(f.json.updatedAt || '') || 0;
     const lT = Date.parse(IB.updatedAt || '') || 0;
