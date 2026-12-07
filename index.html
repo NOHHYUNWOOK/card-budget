@@ -7965,7 +7965,12 @@ function deleteCategory(name, target){
 }
 $('#activeBar').addEventListener('click', ev=>{
   if (ev.target.id === 'clearFilters'){
-    F = {month:'all', monthUser:true, cards:[], categories:[], q:'', date:null};
+    /* 모두 지우기 — 카드사·분류·하이라이트·검색어·날짜·기간 필터는 모두 풀되,
+       기간(월)은 '전체'가 아니라 이번 달로 돌아갑니다(2026-12-07 사용자 요청).
+       처음 화면을 열 때와 같은 기본값(AUTO_MONTH, 자료가 없을 때만 'all')을 씁니다. */
+    resetPanelFilters();
+    F.month = viewMonths().length ? AUTO_MONTH : 'all';
+    F.monthUser = true;
     $('#search').value = '';
     renderAll();
   }
