@@ -2309,6 +2309,15 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .run-cell.today{box-shadow:inset 0 0 0 2px #1d4ed8}
 .run-cell.on{border-color:#1d4ed8;box-shadow:0 0 0 2px rgba(47,111,237,.18)}
 .run-cell:not(.empty):hover{background:#eef2fb}
+/* 근력 훈련이 있는 날 — 러닝 파랑·주말 빨강/파랑과 겹치지 않는 보라 톤 (2026-12-11) */
+.run-cell.hasstr:not(.has){background:#f3e8ff;border-color:#ddd6fe}
+.run-cell.hasstr:not(.has) .d{color:#6d28d9;font-weight:800}
+.run-cell.hasstr:not(.has) .m{color:#6d28d9}
+.run-cell.hasstr:not(.has).today{box-shadow:inset 0 0 0 2px #7c3aed}
+.run-cell.hasstr:not(.has).on{border-color:#7c3aed;box-shadow:0 0 0 2px rgba(124,58,237,.2)}
+.run-cell.hasstr:not(.has):hover{background:#ede4fe}
+/* 러닝과 근력이 같은 날 — 러닝 칸은 그대로 두고 우상단에 작은 보라 점 (2026-12-11) */
+.run-cell .strdot{position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:#7c3aed;box-shadow:0 0 0 1px #fff}
 .run-calday{padding:2px 16px 16px;display:flex;flex-direction:column;gap:6px}
 .run-calday:empty{display:none}
 /* --- PB·달력 배치: 모바일은 세로 1열 그대로, PC(넓은 화면)는 한 줄 2열 (2026-11-30) --- */
@@ -2326,6 +2335,9 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 .run-dayrow{display:flex;align-items:center;gap:8px;background:#f8f9fc;border:1px solid #eceff5;border-radius:11px;padding:8px 11px}
 .run-dayrow .t{font-size:12.5px;font-weight:750;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .run-dayrow .n{font-size:11.5px;font-weight:650;color:var(--ink2);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+.run-dayrow.str{background:#faf5ff;border-color:#eee1fe}
+.run-dayrow.str .t{color:#5b21b6}
+.run-dayrow.str .n{color:#6d28d9}
 .run-daynone{font-size:12px;font-weight:600;color:var(--ink2);padding:2px 1px 4px}
 
 /* --- 칩 줄 + 차트 --- */
@@ -3169,6 +3181,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   </div>
   <!-- ===================== 🏃 러닝 (2026-11-29) =====================
        가민 커넥트(Forerunner 265) 러닝 기록은 비공개 저장소 data/running.json 에서 🔄 동기화로 받아옵니다.
+       📅 러닝 달력은 같은 파일의 strengths(근력 훈련)도 함께 표시합니다 (2026-12-11).
        공개 저장소·공개 페이지에는 개인 러닝 자료를 넣지 않습니다. -->
   <section class="cv-run run-bar" id="runSumCard" aria-label="러닝 기간 선택과 요약">
     <nav class="run-perseg" id="runPeriod" role="group" aria-label="요약 기간">
@@ -18422,13 +18435,17 @@ async function runGarminSync(opts){
     if (!auto) toast('가민 동기화 실패: ' + ((data && (data.message || data.error)) || ('HTTP ' + res.status)), 4500);
     return;
   }
-  if (data.added > 0 && data.running && Array.isArray(data.running.runs)){
+  const addedRuns = +data.added || 0, addedStr = +data.addedStrengths || 0;
+  if ((addedRuns > 0 || addedStr > 0) && data.running && Array.isArray(data.running.runs)){
     RUN = data.running; runSave();
     if (VIEW === 'run') runRender();
-    toast('새 러닝 ' + data.added + '건이 반영되었어요!', 3500);
+    const got = [];
+    if (addedRuns > 0) got.push('러닝 ' + addedRuns + '건');
+    if (addedStr > 0) got.push('근력 ' + addedStr + '건');
+    toast('새 ' + got.join(' · ') + '이 반영되었어요!', 3500);
     return;
   }
-  if (!auto) toast('새로운 러닝 기록이 없습니다. (가민 앱에서 시계 동기화를 먼저 해 주세요)', 4200);
+  if (!auto) toast('새로운 러닝·근력 기록이 없습니다. (가민 앱에서 시계 동기화를 먼저 해 주세요)', 4200);
 }
 
 /* ---------- 집계 ---------- */
@@ -18767,10 +18784,17 @@ function runPbRender(){
 }
 
 /* ---------- 달력(3) ---------- */
+/* 근력 훈련(가민 strength_training) — 달력에만 함께 표시하고 러닝 통계에는 넣지 않습니다 (2026-12-11) */
+function runStrengthAll(){
+  return (RUN.strengths || []).filter(s=> s && s.date)
+    .slice().sort((a,b)=> (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+}
 function runMonthKeys(){
   const all = runAll();
-  if (!all.length) return [runYmd(runToday()).slice(0, 7)];
-  const first = String(all[0].date).slice(0, 7), last = String(all[all.length - 1].date).slice(0, 7);
+  const st = runStrengthAll();
+  const months = all.map(r=> String(r.date).slice(0, 7)).concat(st.map(s=> String(s.date).slice(0, 7))).sort();
+  if (!months.length) return [runYmd(runToday()).slice(0, 7)];
+  const first = months[0], last = months[months.length - 1];
   const out = [];
   let y = +last.slice(0, 4), m = +last.slice(5, 7);
   for (let i = 0; i < 240; i++){
@@ -18797,23 +18821,32 @@ function runCalRender(){
   }
   const first = new Date(y, m - 1, 1), last = new Date(y, m, 0);
   const lead = first.getDay(), days = last.getDate();
-  const byDay = new Map();
+  const byDay = new Map(), byDayS = new Map();
   all.forEach(r=>{
     if (String(r.date).slice(0, 7) !== RUN_UI.calMonth) return;
     const cur = byDay.get(r.date) || {km: 0, n: 0};
     cur.km += +r.km || 0; cur.n++;
     byDay.set(r.date, cur);
   });
+  runStrengthAll().forEach(s=>{
+    if (String(s.date).slice(0, 7) !== RUN_UI.calMonth) return;
+    byDayS.set(s.date, (byDayS.get(s.date) || 0) + 1);
+  });
   const todayKey = runYmd(runToday());
   let html = '';
   for (let i = 0; i < lead; i++) html += '<div class="run-cell empty"></div>';
   for (let d = 1; d <= days; d++){
-    const key = y + '-' + runPad2(m) + '-' + runPad2(d), v = byDay.get(key);
+    const key = y + '-' + runPad2(m) + '-' + runPad2(d), v = byDay.get(key), sn = byDayS.get(key) || 0;
     const lv = !v ? '' : (v.km >= 8 ? ' l4' : v.km >= 5 ? ' l3' : v.km >= 3 ? ' l2' : '');
-    const cls = 'run-cell' + (v ? ' has' + lv : '') + (key === todayKey ? ' today' : '') + (key === RUN_UI.day ? ' on' : '');
-    html += '<button type="button" class="' + cls + '" data-run-day="' + key + '"' +
-      ' aria-label="' + (m + '월 ' + d + '일' + (v ? ' · 러닝 ' + v.n + '회 ' + runFmtKm(v.km, 1) + 'km' : ' · 기록 없음')) + '">' +
-      '<span class="d">' + d + '</span>' + (v ? '<span class="m">' + runCalKm(v.km) + '</span>' : '') + '</button>';
+    const cls = 'run-cell' + (v ? ' has' + lv : '') + (sn ? ' hasstr' : '') +
+                (key === todayKey ? ' today' : '') + (key === RUN_UI.day ? ' on' : '');
+    const aria = m + '월 ' + d + '일' + (v ? ' · 러닝 ' + v.n + '회 ' + runFmtKm(v.km, 1) + 'km' : '') +
+                 (sn ? ' · 근력 ' + sn + '회' : '') + (!v && !sn ? ' · 기록 없음' : '');
+    const mark = v ? '<span class="m">' + runCalKm(v.km) + '</span>'
+                   : (sn ? '<span class="m">근력</span>' : '');
+    html += '<button type="button" class="' + cls + '" data-run-day="' + key + '" aria-label="' + aria + '">' +
+      (v && sn ? '<span class="strdot" aria-hidden="true"></span>' : '') +
+      '<span class="d">' + d + '</span>' + mark + '</button>';
   }
   box.innerHTML = html;
   const prev = $('#runCalPrev'), next = $('#runCalNext');
@@ -18821,9 +18854,13 @@ function runCalRender(){
   if (next) next.disabled = keys.indexOf(RUN_UI.calMonth) <= 0;
   /* 그 달 합계 */
   const monthRuns = all.filter(r=> String(r.date).slice(0, 7) === RUN_UI.calMonth);
+  const monthStrength = runStrengthAll().filter(s=> String(s.date).slice(0, 7) === RUN_UI.calMonth);
   const mst = runStats(monthRuns);
+  const parts = [];
+  if (monthRuns.length) parts.push(mst.n + '회 · ' + runFmtKm(mst.km, 1) + ' km');
+  if (monthStrength.length) parts.push('근력 ' + monthStrength.length + '회');
   const hint = $('#runCalHint');
-  if (hint) hint.textContent = monthRuns.length ? mst.n + '회 · ' + runFmtKm(mst.km, 1) + ' km' : '기록 없음';
+  if (hint) hint.textContent = parts.length ? parts.join(' · ') : '기록 없음';
   /* 고른 날 */
   if (!dayBox) return;
   if (!RUN_UI.day || RUN_UI.day.slice(0, 7) !== RUN_UI.calMonth){
@@ -18831,14 +18868,23 @@ function runCalRender(){
     return;
   }
   const dayRuns = all.filter(r=> r.date === RUN_UI.day);
-  if (!dayRuns.length){
-    dayBox.innerHTML = '<div class="run-daynone">' + runFmtDate(RUN_UI.day) + ' — 러닝 기록이 없습니다.</div>';
+  const dayStrengths = runStrengthAll().filter(s=> s.date === RUN_UI.day);
+  if (!dayRuns.length && !dayStrengths.length){
+    dayBox.innerHTML = '<div class="run-daynone">' + runFmtDate(RUN_UI.day) + ' — 기록이 없습니다.</div>';
     return;
   }
   dayBox.innerHTML = dayRuns.map(r=>{
     const bits = [runFmtKm(r.km) + ' km', runFmtDur(r.sec), runFmtPace(r.pace) + ' /km'];
     if (r.hr) bits.push(Math.round(r.hr) + ' bpm');
     return '<div class="run-dayrow"><span class="t">' + esc(r.title || r.type || '러닝') + (r.time ? ' · ' + r.time : '') + '</span>' +
+      '<span class="n">' + bits.join(' · ') + '</span></div>';
+  }).join('') + dayStrengths.map(s=>{
+    const bits = [];
+    if (s.sec) bits.push(runFmtDurShort(s.sec));
+    if (s.cal) bits.push(Math.round(s.cal) + ' kcal');
+    if (s.hr) bits.push(Math.round(s.hr) + ' bpm');
+    if (s.sets) bits.push(s.sets + '세트');
+    return '<div class="run-dayrow str"><span class="t">🏋️ ' + esc(s.title || s.type || '근력 훈련') + (s.time ? ' · ' + s.time : '') + '</span>' +
       '<span class="n">' + bits.join(' · ') + '</span></div>';
   }).join('');
 }

@@ -929,11 +929,13 @@ async function handleIngest(request, env){
    · 토큰의 GitHub 계정이 NOHHYUNWOOK 인지 api.github.com/user 로 확인합니다(토큰별 5분 캐시).
    · 가민 Personal API 키(env.GARMIN_API_KEY)로 액세스 토큰을 받아(23시간 캐시) 최근 활동 30건을 읽고,
      러닝 계열만 골라 비공개 저장소 data/running.json 에 없는 기록만 더합니다.
-   · 더한 기록이 있으면 count·totals·period·updatedAt·pb 를 다시 계산해 커밋하고 갱신된 running 을 돌려줍니다.
+   · 근력 훈련(strength_training)은 같은 파일의 최상위 strengths 배열에 중복 없이 더합니다 (2026-12-11).
+     count·totals·pb 는 러닝 전용 그대로 둡니다.
+   · 더한 기록이 있으면 updatedAt 을 새로 쓰고 커밋한 뒤 갱신된 running 을 돌려줍니다.
 
    응답
-     200 {ok:true, added:N, addedRuns:[…], running:{…}}  → 새 기록 반영
-     200 {ok:true, added:0, count, message:'새로운 러닝 기록이 없습니다.'}
+     200 {ok:true, added:N, addedStrengths:M, addedRuns:[…], running:{…}}  → 새 기록 반영
+     200 {ok:true, added:0, addedStrengths:0, count, message:'새로운 러닝·근력 기록이 없습니다.'}
      401 / 403                                          → GitHub 토큰 확인 실패 / 다른 계정
      503 {ok:false, error:'garmin_key_missing'}          → Worker 에 GARMIN_API_KEY 없음
    ============================================================ */
@@ -1084,6 +1086,36 @@ function sameRun(x, r){
   return kx !== null && kr !== null && sx !== null && sr !== null &&
          Math.abs(kx - kr) <= 0.02 && Math.abs(sx - sr) <= 2;
 }
+/* 근력 훈련 계열 — 📅 러닝 달력에만 함께 표시합니다. 러닝 통계(count·totals·pb)에는 넣지 않습니다 (2026-12-11) */
+const STRENGTH_TYPE_KO = {strength_training: '근력 훈련'};
+function isStrengthActivity(a){
+  const tk = String((a && a.activityType && a.activityType.typeKey) || '').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(STRENGTH_TYPE_KO, tk);
+}
+/* 가민 근력 활동 1건 → strengths 한 줄 (거리 없는 활동이라 km·pace 는 없습니다) */
+function mapStrength(a){
+  const when = garminWhen(a);
+  if (!when) return null;
+  const sec = Math.round(num(a.duration) || 0);
+  if (sec <= 0) return null;
+  const cal = num(a.calories) !== null ? num(a.calories)
+            : (num(a.activeCalories) !== null ? num(a.activeCalories) : num(a.caloriesEstimated));
+  const title = String((a && a.activityName) || '').trim() || '근력 훈련';
+  const sets = num(a.totalSets), reps = num(a.totalReps);
+  return {
+    date: when.date, time: when.time, type: '근력 훈련', title: title,
+    sec: sec, cal: ri(cal), hr: r1(a.averageHR), hrMax: r1(a.maxHR),
+    sets: (sets !== null && sets > 0) ? Math.round(sets) : null,
+    reps: (reps !== null && reps > 0) ? Math.round(reps) : null,
+    te: r1(a.aerobicTrainingEffect)
+  };
+}
+function sameStrength(x, s){
+  if (!x || String(x.date || '') !== String(s.date || '')) return false;
+  if (x.time && s.time && String(x.time) === String(s.time)) return true;
+  const sx = num(x.sec), ss = num(s.sec);
+  return sx !== null && ss !== null && Math.abs(sx - ss) <= 2;
+}
 /* PB — 새로 더한 러닝의 구간 최고 기록(fastestSplit_*)이 기존 기록보다 빠를 때만 바꿉니다 */
 function improvePb(pb, pairs){
   const out = (pb && typeof pb === 'object') ? JSON.parse(JSON.stringify(pb)) : {};
@@ -1120,7 +1152,8 @@ async function handleGarminSync(request, env){
       'Worker 환경변수: GARMIN_API_KEY (가민 Personal API 키) · GITHUB_TOKEN (없으면 요청 토큰 사용)',
       '',
       '최근 러닝 활동만 골라 비공개 저장소 data/running.json 에 더하고 count·totals·period·pb 를 다시 계산합니다.',
-      '새 기록이 없으면 커밋하지 않고 200 {ok:true, added:0} 으로 답합니다.'
+      '근력 훈련(strength_training)은 같은 파일의 strengths 배열에 더합니다.',
+      '새 기록이 없으면 커밋하지 않고 200 {ok:true, added:0, addedStrengths:0} 으로 답합니다.'
     ].join('\n'), {status: 200, headers: Object.assign({'Content-Type': 'text/plain; charset=utf-8'}, corsHeaders(request))});
   }
   if (request.method !== 'POST') return json({ok: false, error: 'POST 만 지원합니다'}, request, 405);
@@ -1144,11 +1177,15 @@ async function handleGarminSync(request, env){
   try { acts = await garminActivities(env, 30); }
   catch (e) { return json({ok: false, error: 'garmin_failed', message: String(e.message || e)}, request, 502); }
 
-  const pairs = [];
+  const pairs = [], strItems = [];
   acts.forEach(a => {
-    if (!isRunningActivity(a)) return;
-    const run = mapActivity(a);
-    if (run) pairs.push({act: a, run: run});
+    if (isRunningActivity(a)){
+      const run = mapActivity(a);
+      if (run) pairs.push({act: a, run: run});
+    } else if (isStrengthActivity(a)){
+      const st = mapStrength(a);
+      if (st) strItems.push(st);
+    }
   });
 
   let cur = null;
@@ -1158,37 +1195,54 @@ async function handleGarminSync(request, env){
   if (cur){ try { doc = JSON.parse(cur.text); } catch (e) { doc = null; } }
   if (!doc || !Array.isArray(doc.runs)){
     doc = {version: '1.0', kind: 'running', source: 'Garmin Connect · Forerunner 265 (Personal API)',
-           updatedAt: '', period: {from: '', to: ''}, count: 0, totals: {km: 0, sec: 0}, pb: {}, runs: []};
+           updatedAt: '', period: {from: '', to: ''}, count: 0, totals: {km: 0, sec: 0}, pb: {}, runs: [], strengths: []};
   }
+  if (!Array.isArray(doc.strengths)) doc.strengths = [];
 
-  const added = [];
+  const added = [], addedStrengths = [];
   pairs.forEach(p => {
     if (doc.runs.some(x => sameRun(x, p.run))) return;
     doc.runs.push(p.run);
     added.push(p);
   });
-  if (!added.length)
-    return json({ok: true, added: 0, count: doc.runs.length, message: '새로운 러닝 기록이 없습니다.'}, request, 200);
+  strItems.forEach(s => {
+    if (doc.strengths.some(x => sameStrength(x, s))) return;
+    doc.strengths.push(s);
+    addedStrengths.push(s);
+  });
+  if (!added.length && !addedStrengths.length)
+    return json({ok: true, added: 0, addedStrengths: 0, count: doc.runs.length,
+                 strengths: doc.strengths.length, message: '새로운 러닝·근력 기록이 없습니다.'}, request, 200);
 
-  doc.runs.sort((a, b) => String(a.date + ' ' + (a.time || '')).localeCompare(String(b.date + ' ' + (b.time || ''))));
-  let kmSum = 0, secSum = 0;
-  doc.runs.forEach(r => { kmSum += num(r.km) || 0; secSum += num(r.sec) || 0; });
-  doc.count = doc.runs.length;
-  doc.totals = {km: Math.round(kmSum * 100) / 100, sec: Math.round(secSum)};
-  doc.period = {from: String(doc.runs[0].date || ''), to: String(doc.runs[doc.runs.length - 1].date || '')};
-  doc.pb = improvePb(doc.pb, added);
+  if (added.length){
+    doc.runs.sort((a, b) => String(a.date + ' ' + (a.time || '')).localeCompare(String(b.date + ' ' + (b.time || ''))));
+    let kmSum = 0, secSum = 0;
+    doc.runs.forEach(r => { kmSum += num(r.km) || 0; secSum += num(r.sec) || 0; });
+    doc.count = doc.runs.length;
+    doc.totals = {km: Math.round(kmSum * 100) / 100, sec: Math.round(secSum)};
+    doc.period = {from: String(doc.runs[0].date || ''), to: String(doc.runs[doc.runs.length - 1].date || '')};
+    doc.pb = improvePb(doc.pb, added);
+  }
+  if (addedStrengths.length)
+    doc.strengths.sort((a, b) => String(a.date + ' ' + (a.time || '')).localeCompare(String(b.date + ' ' + (b.time || ''))));
   doc.updatedAt = kstIsoNow();
   if (!doc.source) doc.source = 'Garmin Connect · Forerunner 265 (Personal API)';
 
-  const label = added.map(p => p.run.date + ' ' + p.run.time + ' ' + p.run.km + 'km').join(', ');
-  const put = await ghPutFile(ghEnv, RUNNING_PATH, JSON.stringify(doc), cur ? cur.sha : null,
-                             ('가민 동기화: 러닝 ' + added.length + '건 추가 — ' + label + ' (' + doc.count + '회·' + doc.totals.km + 'km)').slice(0, 200));
+  const parts = [];
+  if (added.length) parts.push('러닝 ' + added.length + '건 — ' + added.map(p => p.run.date + ' ' + p.run.time + ' ' + p.run.km + 'km').join(', '));
+  if (addedStrengths.length) parts.push('근력 ' + addedStrengths.length + '건 — ' + addedStrengths.map(s => s.date + ' ' + s.time + ' ' + Math.round((s.sec || 0) / 60) + '분').join(', '));
+  const put = await ghPutFile(ghEnv, RUNNING_PATH, JSON.stringify(doc, null, 0), cur ? cur.sha : null,
+                             ('가민 동기화: ' + parts.join(' / ') + ' (' + doc.count + '회·' + doc.totals.km + 'km)').slice(0, 200));
   if (!put.ok)
     return json({ok: false, error: 'github_write_failed', message: '저장하지 못했습니다: ' + put.message, conflict: !!put.conflict}, request, put.conflict ? 409 : 502);
 
-  return json({ok: true, added: added.length, addedRuns: added.map(p => p.run), count: doc.count,
-               totals: doc.totals, running: doc,
-               message: '새 러닝 ' + added.length + '건이 반영되었습니다.'}, request, 200);
+  const msgParts = [];
+  if (added.length) msgParts.push('러닝 ' + added.length + '건');
+  if (addedStrengths.length) msgParts.push('근력 ' + addedStrengths.length + '건');
+  return json({ok: true, added: added.length, addedStrengths: addedStrengths.length,
+               addedRuns: added.map(p => p.run), addedStrengthItems: addedStrengths,
+               count: doc.count, totals: doc.totals, strengths: doc.strengths.length, running: doc,
+               message: '새 ' + msgParts.join(' · ') + '이 반영되었습니다.'}, request, 200);
 }
 
 export default {
