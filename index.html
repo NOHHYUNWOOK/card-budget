@@ -6515,8 +6515,15 @@ function renderEditBar(totalVisible){
   if (bar) bar.classList.toggle('hidden', !EDITMODE);
   if (!EDITMODE) return;
   const n = SELROWS.size;
+  /* 고른 거래의 금액 합계(취소 음수 포함 순합계) — 지금 조회 중인 행에서 SELROWS 에 속한 것만 더합니다 (2026-12-16) */
+  let selSum = 0;
+  if (n){
+    filteredRows().forEach(r=>{ if (SELROWS.has(r.id)) selSum += (+r.amount || 0); });
+  }
   const cnt = $('#editCount');
-  if (cnt) cnt.innerHTML = '<b>'+fmt(n)+'</b>건 선택';
+  if (cnt) cnt.innerHTML = n
+    ? '<b>'+fmt(n)+'</b>건 선택 · <b>'+fmt(selSum)+'</b>원'
+    : '<b>0</b>건 선택';
   const del = $('#btnSelDel');
   if (del) del.disabled = n === 0;
   const all = $('#btnSelAll');
