@@ -449,6 +449,31 @@ function declinedReasonOf(t){
   return words.join(' / ');
 }
 
+/* 결제 예정 안내 — 실제로 돈이 빠져나간 거래가 아닌 예고·청구서 알림은 장부에 넣지 않습니다 (2026-12-16 사용자 요청)
+   실제 문구 예)
+     · [SK브로드밴드] 2026년 12월 요금안내서가 도착했습니다 … 납부방법: 삼성카드 자동납부 … 출금(승인)예정일: 2026년 12월 21일
+     · 노*욱님, 12월 이용대금명세서 입니다. 결제일: 2026.12.25 / 결제금액: 302,460원
+     · [KB국민카드] 노현욱님 12/28 결제금액 551,600원. 감사합니다. (12/11기준)
+   주의) 실제 결제 승인 문자에 붙는 '할부예정' 같은 표기는 결제 건이므로 여기서 잡지 않습니다.
+   ('결제 예정'·'청구 예정'·'납부 예정'·'출금 예정'·'이체 예정'처럼 예정이 붙은 안내만 골라 잡습니다) */
+const SCHEDULED_NOTICE_RES = [
+  /요금\s*안내서/,
+  /요금\s*청구서/,
+  /이용\s*대금\s*명세서/,
+  /(?:결제|청구|납부|출금|이체)\s*(?:\(\s*승인\s*\))?\s*예정/,   /* 결제(청구·납부·출금·이체) 예정, 출금(승인)예정일 */
+  /(?:결제|청구|납부|출금|이체)\s*예정\s*(?:금액|내역|일)/,
+  /결제\s*금액[^\n]{0,40}기준/,                                    /* [KB국민카드] 12/28 결제금액 551,600원 (12/11기준) */
+  /납부\s*하실\s*(?:요금|금액)/
+];
+function scheduledNoticeReasonOf(t){
+  const s = stripNoticeTail(String(t == null ? '' : t)).replace(INVISIBLE_RE, ' ');
+  for (const re of SCHEDULED_NOTICE_RES){
+    const m = re.exec(s);
+    if (m) return m[0].replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
 /* 알림 제목이 함께 들어올 때 남는 보이지 않는 유니코드(방향 제어 U+202A~202E·격리 U+2066~2069·제로폭 U+200B~200F·BOM)와
    머리글 낱말('안내'·'내역')을 걷어냅니다.
    예) 삼성카드 앱 알림 제목 '⁨삼성카드 승인안내⁩' · 메일 제목 '[SMS자동전달] 승인내역' → 가맹점 앞에 '⁨ 안내⁩', '내역'이 붙던 문제 */
@@ -621,6 +646,9 @@ function parseSms(title, text, nowMs, hints){
   /* 거절 문자는 '승인'·'결제' 글자가 있어도 거래가 아니므로 승인으로 읽기 전에 먼저 넘깁니다 */
   const declined = declinedReasonOf(raw);
   if (declined) return {skip: 'declined', reason: 'declined', detail: declined};
+  /* 요금안내서·결제예정금액·이용대금명세서 같은 예정 안내도 '승인·결제' 글자가 있어 거래로 읽히므로 먼저 넘깁니다 */
+  const scheduled = scheduledNoticeReasonOf(raw);
+  if (scheduled) return {skip: 'scheduled_notice', reason: 'scheduled_notice', detail: scheduled};
   if (!KEYWORD_RE.test(raw)) return {skip: 'no_keyword'};
 
   /* 1) 우리은행 입출금 — 055*** 계좌만 */
@@ -891,6 +919,7 @@ async function handleIngest(request, env){
       '카드 승인·취소 → data/YYYY-MM.json (결제월: 전월 13일~당월 12일)',
       '　· 편의점(GS25·CU·세븐일레븐·이마트24 등) 4,800원 = 용돈 · 테리아 구매 (2026-12-05)',
       '　· 승인거절/이용정지 거절 문자 무시 (2026-12-05)',
+      '　· 요금안내서·결제예정금액·이용대금명세서 등 결제 예정 안내는 건너뜀 (2026-12-16)',
       '우리은행 055*** · 토스뱅크 입출금 → data/bank-YYYY-MM.json',
       '중복·광고·제외계좌는 200 {ok:true, skipped:"..."} 로 조용히 넘어갑니다.'
     ].join('\n');
