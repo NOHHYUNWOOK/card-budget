@@ -12299,7 +12299,17 @@ function bankScLayout(rows, order, pads){
     if (!byName.has(tok)) return;          /* 지금 없는 항목의 옛 순서는 건너뜁니다 */
     used.add(tok); seq.push(byName.get(tok));
   });
-  rows.forEach(r=>{ if (!used.has(r.item)){ used.add(r.item); seq.push(r); } });
+  /* 순서에 아직 없는 새 줄 — 수입은 수입 구역 끝(첫 지출 줄 바로 앞), 지출은 맨 뒤에 (2026-12-17) */
+  const placed = new Set(seq.filter(x=> x));
+  const rest = rows.filter(r=> !placed.has(r));
+  const newIn = rest.filter(r=> r.dir === 'in');
+  const newOut = rest.filter(r=> r.dir !== 'in');
+  if (newIn.length){
+    const at = seq.findIndex(x=> x && x.dir === 'out');
+    if (at < 0) newIn.forEach(r=> seq.push(r));
+    else seq.splice(at, 0, ...newIn);
+  }
+  newOut.forEach(r=> seq.push(r));
   let left = Math.max(0, pads || 0);
   const out = [];
   seq.forEach(x=>{
@@ -12372,12 +12382,40 @@ function bankRowOrder(month, acc){
   return bankOrderClean(o);
 }
 function bankOrderRows(rows, order){
-  if (!order || !order.length) return rows;
+  if (!rows || !rows.length) return rows;
   const idx = {};
-  order.forEach((n, i)=>{ if (!Object.prototype.hasOwnProperty.call(idx, n)) idx[n] = i; });
-  return rows.map((r, i)=> ({r: r, i: i})).sort((a, b)=>{
-    const ai = Object.prototype.hasOwnProperty.call(idx, a.r.item) ? idx[a.r.item] : 1e9 + a.i;
-    const bi = Object.prototype.hasOwnProperty.call(idx, b.r.item) ? idx[b.r.item] : 1e9 + b.i;
+  (Array.isArray(order) ? order : []).forEach((n, i)=>{ if (!Object.prototype.hasOwnProperty.call(idx, n)) idx[n] = i; });
+  /* 수입 줄은 지출 줄 위쪽에 (2026-12-17)
+     · 저장한 순서가 없으면 수입 → 지출, 각 구역 안은 원래 차례 그대로
+     · 저장한 순서가 있으면 그 차례를 지키되, 아직 순서에 없는 새 수입 줄(dir 'in')은
+       지출 맨 뒤가 아니라 지출 첫 줄 바로 앞(수입 구역 끝)에 놓습니다.
+       새 지출 줄(dir 'out')은 예전처럼 지출 맨 뒤(registration 밖)에 놓입니다.
+     · 계좌이동 고정 행(fixedMove)은 부르는 쪽에서 따로 빼 맨 아래에 붙입니다. */
+  const ordered = rows.map((r, i)=> ({r: r, i: i}));
+  if (!Object.keys(idx).length){
+    /* 저장한 순서가 아직 없을 때 — 수입 먼저, 그 안에서는 들어온 차례대로 */
+    return ordered.sort((a, b)=>{
+      const ag = a.r.dir === 'in' ? 0 : 1, bg = b.r.dir === 'in' ? 0 : 1;
+      if (ag !== bg) return ag - bg;
+      return a.i - b.i;
+    }).map(x=> x.r);
+  }
+  const pos = it => Object.prototype.hasOwnProperty.call(idx, it) ? idx[it] : null;
+  /* 첫 지출 줄의 순서값 — 새 수입 줄은 그보다 살짝 앞(=수입 구역 끝)에 놓습니다 */
+  let firstOut = null;
+  rows.forEach(r=>{
+    const p = pos(r.item);
+    if (r.dir === 'out' && p != null && (firstOut == null || p < firstOut)) firstOut = p;
+  });
+  const newInAt = firstOut == null ? null : firstOut - 0.5;
+  const keyOf = x =>{
+    const p = pos(x.r.item);
+    if (p != null) return p;
+    if (x.r.dir === 'in' && newInAt != null) return newInAt;
+    return 1e9 + x.i;
+  };
+  return ordered.sort((a, b)=>{
+    const ai = keyOf(a), bi = keyOf(b);
     if (ai !== bi) return ai - bi;
     return a.i - b.i;
   }).map(x=> x.r);
