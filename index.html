@@ -40,12 +40,15 @@ input,select{font:inherit;color:inherit}
 .muted{color:var(--muted);font-weight:500}
 .hidden{display:none!important}
 
-/* ---------- top bar ---------- */
-.topbar{
-  position:sticky;top:0;z-index:30;background:rgba(244,245,247,.86);
+/* ---------- top bar ----------
+   (2026-12-17) 맨 위 로고·아이콘 줄(.topbar-headrow)은 스크롤과 함께 위로 올라가고,
+   그 아래 탭·기간·바로가기 줄(#topbarSticky)만 화면 위(top:0)에 붙어 있습니다. */
+.topbar{position:relative;z-index:20;background:transparent}
+.topbar .topbar-headrow{padding-bottom:9px;border-bottom:1px solid var(--line)}
+.topbar-sticky{position:sticky;top:0;z-index:30;background:rgba(244,245,247,.94);
   backdrop-filter:saturate(180%) blur(12px);-webkit-backdrop-filter:saturate(180%) blur(12px);
-  border-bottom:1px solid var(--line);
-}
+  border-bottom:1px solid var(--line)}
+.topbar-in.topbar-navrow{padding-top:8px;padding-bottom:8px;row-gap:6px}
 .topbar-in{max-width:1280px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:linear-gradient(135deg,#2f6fed,#7c3aed);color:#fff;box-shadow:0 6px 16px rgba(47,111,237,.28)}
@@ -147,8 +150,7 @@ body[data-view="card"] #btnAccCfg,body[data-view="settle"] #btnAccCfg{display:no
    ⚙ 설정 → 화면 크기에서 기기마다 직접 조절·저장합니다(이 창에만 저장).
    html 에 zoom 을 걸면 상자·글씨가 같은 비율로 커지므로 줄바꿈·한 줄 맞춤이 그대로 유지됩니다. */
 html{zoom:var(--ui-zoom,1)}
-.topbar-tools{order:3;flex:1 1 100%;display:flex;align-items:center;gap:8px;min-width:0;
-  margin-top:2px;padding-top:8px;border-top:1px solid var(--line2)}
+.topbar-tools{order:3;flex:1 1 100%;display:flex;align-items:center;gap:8px;min-width:0}
 .topnav-sep{flex:none;width:1px;height:16px;background:#dfe3ea;border-radius:1px}
 .topbar-tools #monthSeg{flex:0 0 auto;max-width:calc(56vw / var(--ui-zoom,1))}
 /* 좁은 화면: 다섯 칸이 한 줄에 고르게 — 바로가기는 다음 줄로 내려 답답하지 않게 (2026-11-25) */
@@ -158,6 +160,13 @@ html{zoom:var(--ui-zoom,1)}
   .topbar-tools #monthSeg button{flex:1 1 0;justify-content:center}
   .topbar-tools #monthSeg button.mp-m{min-width:0}
   .topbar-tools #monthSeg button.mp-trigger{flex:0 0 auto;padding:6px 11px;min-width:42px}
+  .topbar-tools .topnav-sep{display:none}
+}
+/* 561~759px(작은 태블릿·가로 폰) — 기간 줄과 바로가기를 위아래로 나눠 칩이 잘리지 않게 (2026-12-17) */
+@media (min-width:561px) and (max-width:759px){
+  .topbar-tools{flex-wrap:wrap;row-gap:6px}
+  .topbar-tools #monthSeg{flex:1 1 100%;max-width:none;overflow:visible}
+  .topbar-tools #monthSeg button{flex:1 1 0;justify-content:center}
   .topbar-tools .topnav-sep{display:none}
 }
 #monthSeg:empty + .topnav-sep{display:none}
@@ -170,14 +179,20 @@ html{zoom:var(--ui-zoom,1)}
 .jumpnav button:hover{background:#e4e7ee;color:var(--ink)}
 .jumpnav button.on{background:#fff;color:#1d4ed8;border-color:#cfe0ff;box-shadow:0 1px 2px rgba(16,24,40,.06)}
 .jumpnav button:active{transform:scale(.97)}
+/* 바로가기 줄 + 전체 자물쇠 (2026-12-17) — 자물쇠는 '내역' 오른쪽에 두되,
+   바로가기가 옆으로 스크롤돼도 늘 제자리에 보이도록 스크롤 상자 밖에 둡니다. */
+.jumprow{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
+.jumprow #btnGlobalLock{flex:none;padding:5px 8px;min-width:31px;border-radius:999px}
+/* 주식 탭: 기간·바로가기가 모두 숨어도 자물쇠는 줄 오른쪽 끝에 남습니다 */
+body[data-view="stock"] .jumprow{flex:1 1 100%;justify-content:flex-end}
 @media (min-width:1100px){
   .topbar-tools{order:0;flex:0 1 auto;margin-top:0;padding-top:0;border-top:0;gap:10px}
   .topbar-tools #monthSeg{max-width:none}
-  /* 넓은 화면: 아이콘 버튼을 바로가기 줄(내역 옆)에 붙여 둡니다 (2026-11-27) */
-  .top-actions{margin-left:12px}
+  /* 넓은 화면: 아이콘 줄은 로고 줄 오른쪽 끝에 (2026-12-17 두 줄 구조) */
+  .top-actions{margin-left:auto}
 }
 @media (max-width:560px){
-  .topbar-tools{gap:6px;padding-top:7px}
+  .topbar-tools{gap:6px}
   .topbar-tools #monthSeg{max-width:none}
   #monthSeg button{padding:6px 9px;font-size:12.5px}
   .jumpnav{gap:3px}
@@ -188,6 +203,23 @@ html{zoom:var(--ui-zoom,1)}
 @media (max-width:379px){
   .jumpnav{gap:2px}
   .jumpnav button{padding:5px 5px}
+}
+/* 430px 이하 — 바로가기 칩과 자물쇠가 한 줄에 다 들어가게 크기·간격을 줄입니다 (2026-12-17) */
+@media (max-width:430px){
+  .jumprow{gap:5px}
+  .jumpnav{gap:2px}
+  .jumpnav button{padding:4px 6px;font-size:11.5px}
+  .jumprow #btnGlobalLock{padding:4px 5px;min-width:28px}
+}
+/* 좁은 폰(430px 이하)에서는 바로가기 이름을 짧게 — 칩 6~7개 + 자물쇠가 한 줄에 다 들어갑니다 (2026-12-17) */
+.jumpnav .jln{display:none}
+@media (max-width:430px){
+  .jumpnav .jlw{display:none}
+  .jumpnav .jln{display:inline}
+}
+@media (max-width:360px){
+  .jumpnav{gap:1px}
+  .jumpnav button{padding:4px 5px}
 }
 /* 바로가기로 이동한 패널을 잠깐 표시 */
 .jumpflash{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 1px #b9cdf7!important;transition:box-shadow .25s}
@@ -773,8 +805,12 @@ td.cat{white-space:nowrap}
 .glockbtn{position:relative}
 .glockbtn .lk{display:inline-flex}
 .glockbtn .lk-open{display:none}
-.glockbtn.on{color:#1d4ed8;border-color:#9dbcf7;background:#eef4ff;box-shadow:0 0 0 2px rgba(59,130,246,.14)}
-.glockbtn.on:hover{background:#e3edff;border-color:#7fabf4}
+/* 자물쇠 아이콘 — 잠금·풀림 모두 노란 자물쇠 (2026-12-17 요청) */
+.glockbtn .lk svg rect{fill:#facc15;stroke:#c8890a;stroke-width:1.6}
+.glockbtn .lk svg path{stroke:#d97706;stroke-width:2}
+.glockbtn .lk svg circle{fill:#8a5a06;stroke:none}
+.glockbtn.on{color:#b45309;border-color:#f0d191;background:#fffbeb;box-shadow:0 0 0 2px rgba(245,158,11,.18)}
+.glockbtn.on:hover{background:#fef3c7;border-color:#e6bd63}
 .glockbtn.on .lk-closed{display:none}
 .glockbtn.on .lk-open{display:inline-flex}
 /* 항목별 체크박스 — 전체 자물쇠를 풀었을 때만 붙습니다 (2026-12-17) */
@@ -2011,7 +2047,7 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
 }
 /* ---------- 화면 잠금 — PIN + 지문/생체인증 (2026-11-26, PC까지) ---------- */
 html.lock-pending body{overflow:hidden}
-html.lock-pending main,html.lock-pending header.topbar,html.lock-pending footer.pagefoot{visibility:hidden}
+html.lock-pending main,html.lock-pending header.topbar,html.lock-pending #topbarSticky,html.lock-pending footer.pagefoot{visibility:hidden}
 html.lock-pending #lockScreen{display:flex}
 .lockscreen{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;padding:22px;
   background:rgba(244,245,247,.9);-webkit-backdrop-filter:blur(14px) saturate(120%);backdrop-filter:blur(14px) saturate(120%)}
@@ -2067,7 +2103,7 @@ html.lock-pending #lockScreen{display:flex}
 .locknote{font-size:11.5px;color:var(--ink2);line-height:1.5;margin:4px 0 0}
 /* ===================== 📈 주식 탭 (2026-11-27) ===================== */
 /* 주식 탭에서는 기간 필터·패널 바로가기를 숨기고(날짜 개념이 없음) 소메뉴를 씁니다 */
-body[data-view="stock"] #monthSeg,body[data-view="stock"] #jumpNav{display:none!important}
+body[data-view="stock"] #monthSeg,body[data-view="stock"] #jumpNav,body[data-view="stock"] .topnav-sep{display:none!important}
 /* 2026-12-04 사용자 요청 — 주식 탭 소메뉴(요약·내 계좌·부모님 계좌·지수·관심)도
    스크롤해도 상단 바 바로 아래에 붙어 있게. 배경을 깔아 밑으로 지나가는 카드를 가립니다. */
 /* 상단 아이콘 — 📈 주식 설정은 주식 탭에서만, 💳·통장은 다른 탭에서만 */
@@ -2703,32 +2739,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
 </div>
 
 <header class="topbar">
-  <div class="topbar-in">
+  <div class="topbar-in topbar-headrow">
     <div class="brand">
       <div class="logo">💳</div>
       <div>
         <h1>Finance</h1>
         <p id="modeLabel">내 데이터 · 불러오는 중</p>
       </div>
-    </div>
-    <nav class="viewtabs" id="viewTabs" role="tablist" aria-label="보기 전환">
-      <button type="button" data-view="card" role="tab" aria-selected="true"><span class="em" aria-hidden="true">💳</span>카드</button>
-      <button type="button" data-view="bank" role="tab" aria-selected="false"><span class="em" aria-hidden="true">🏦</span>현금</button>
-      <button type="button" data-view="stock" role="tab" aria-selected="false"><span class="em" aria-hidden="true">📈</span>주식</button>
-      <button type="button" data-view="run" role="tab" aria-selected="false"><span class="em" aria-hidden="true">🏃</span>러닝</button>
-    </nav>
-    <div class="topbar-tools">
-      <div class="seg" id="monthSeg" role="group" aria-label="월별 보기"></div>
-      <span class="topnav-sep" aria-hidden="true"></span>
-      <nav class="jumpnav" id="jumpNav" aria-label="패널 바로가기">
-        <button type="button" data-jump="summaryCard">요약</button>
-        <button type="button" data-jump="mileCard">마일</button>
-        <button type="button" data-jump="annualCard">연간</button>
-        <button type="button" data-jump="trendCard">일자</button>
-        <button type="button" data-jump="cardChartCard">분류</button>
-        <button type="button" data-jump="topCard">Top10</button>
-        <button type="button" data-jump="detailCard">내역</button>
-      </nav>
     </div>
     <!-- 상단 버튼은 카드 설정(💳)·계좌 설정(통장)·새로고침(🔄)·설정(⚙) 아이콘입니다.
          💳은 카드 탭에서만, 통장 아이콘은 현금 탭에서만 같은 자리에 보입니다 (2026-11-27).
@@ -2738,13 +2755,6 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
         <button data-mode="mine">내 데이터</button>
         <button data-mode="empty">빈 가계부</button>
       </div>
-      <!-- 🔒 전체 자물쇠 (2026-12-17) — 패널마다 있던 자물쇠를 이 하나로 합쳤습니다.
-           잠금=모든 탭·패널 조회 전용 / 풀림=한도·상세·계좌내역·지출계획·정산 예산까지 한꺼번에 편집 -->
-      <button type="button" class="btn hdr-icobtn glockbtn" id="btnGlobalLock" aria-pressed="false"
-        title="전체 자물쇠 · 누르면 모든 패널의 편집을 엽니다" aria-label="전체 잠금">
-        <span class="lk lk-closed" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6"/><circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg></span>
-        <span class="lk lk-open" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.6a3.8 3.8 0 0 1 7.4-1.5"/><circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg></span>
-      </button>
       <button type="button" class="btn hdr-icobtn" id="btnCardCfg" title="카드 설정 (추가·이름·색·순서·한도·혜택)" aria-label="카드 설정"><span class="ic" aria-hidden="true">💳</span></button>
       <button type="button" class="btn hdr-icobtn" id="btnAccCfg" title="계좌 설정 (추가·이름·색·별칭·삭제)" aria-label="계좌 설정">
         <!-- 통장 모양 아이콘 — 💳 카드 아이콘과 같은 19px, 같은 자리 (2026-11-27) -->
@@ -2771,6 +2781,41 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
     </div>
   </div>
 </header>
+
+<!-- 스크롤해도 화면 위에 붙는 줄 — 카드·현금·주식·러닝 탭 + 기간 + 바로가기 + 자물쇠.
+     header 밖(body 바로 아래)에 두어야 페이지 끝까지 화면 위에 붙어 있습니다 (2026-12-17) -->
+<div class="topbar-sticky" id="topbarSticky">
+  <div class="topbar-in topbar-navrow">
+    <nav class="viewtabs" id="viewTabs" role="tablist" aria-label="보기 전환">
+      <button type="button" data-view="card" role="tab" aria-selected="true"><span class="em" aria-hidden="true">💳</span>카드</button>
+      <button type="button" data-view="bank" role="tab" aria-selected="false"><span class="em" aria-hidden="true">🏦</span>현금</button>
+      <button type="button" data-view="stock" role="tab" aria-selected="false"><span class="em" aria-hidden="true">📈</span>주식</button>
+      <button type="button" data-view="run" role="tab" aria-selected="false"><span class="em" aria-hidden="true">🏃</span>러닝</button>
+    </nav>
+    <div class="topbar-tools">
+      <div class="seg" id="monthSeg" role="group" aria-label="월별 보기"></div>
+      <span class="topnav-sep" aria-hidden="true"></span>
+      <div class="jumprow">
+      <nav class="jumpnav" id="jumpNav" aria-label="패널 바로가기">
+        <button type="button" data-jump="summaryCard">요약</button>
+        <button type="button" data-jump="mileCard">마일</button>
+        <button type="button" data-jump="annualCard">연간</button>
+        <button type="button" data-jump="trendCard">일자</button>
+        <button type="button" data-jump="cardChartCard">분류</button>
+        <button type="button" data-jump="topCard">Top10</button>
+        <button type="button" data-jump="detailCard">내역</button>
+      </nav>
+        <!-- 🔒 전체 자물쇠 (2026-12-17) — 패널마다 있던 자물쇠를 이 하나로 합쳤습니다.
+             잠금=모든 탭·패널 조회 전용 / 풀림=한도·상세·계좌내역·지출계획·정산 예산까지 한꺼번에 편집 -->
+        <button type="button" class="btn hdr-icobtn glockbtn" id="btnGlobalLock" aria-pressed="false"
+          title="전체 자물쇠 · 누르면 모든 패널의 편집을 엽니다" aria-label="전체 잠금">
+          <span class="lk lk-closed" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6"/><circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg></span>
+          <span class="lk lk-open" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.6a3.8 3.8 0 0 1 7.4-1.5"/><circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg></span>
+        </button>
+      </div>
+    </div>
+    </div>
+  </div>
 
 <main>
   <section class="card filters cv-card" id="summaryCard">
@@ -7054,7 +7099,9 @@ function updateModeUi(){
    헤더 높이를 --hdr 에 넣어 스크롤 위치·scroll-margin 이 같은 값을 씑니다.
    ============================================================ */
 function hdrH(){
-  const tb = document.querySelector('.topbar');
+  /* 2026-12-17 — 화면에 붙는 바는 탭·기간·바로가기 줄(#topbarSticky)뿐이라 그 높이를 씁니다.
+     위의 로고·아이콘 줄은 스크롤과 함께 올라갑니다. */
+  const tb = document.getElementById('topbarSticky') || document.querySelector('.topbar');
   const h = tb ? Math.round(tb.getBoundingClientRect().height) : 0;
   return h > 0 ? h : 72;
 }
@@ -13183,13 +13230,13 @@ function bankItemMemo(month, account, item){
 const JUMP_SETS = {
   card: [['summaryCard', '요약'], ['mileCard', '마일'], ['annualCard', '연간'], ['trendCard', '일자'],
          ['cardChartCard', '분류'], ['topCard', 'Top10'], ['detailCard', '내역']],
-  bank: [['bankSummary', '전체 요약'], ['bankItemsCard', '계좌내역'], ['bankPlanCard', '지출계획'],
-         ['bankVarChartCard', '유동비'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
+  bank: [['bankSummary', '전체 요약', '요약'], ['bankItemsCard', '계좌내역', '계좌별'], ['bankPlanCard', '지출계획', '지출'],
+         ['bankVarChartCard', '유동비', '유동'], ['bankChartCard', '비율'], ['bankDetailCard', '내역']],
   settle: [['settleSummary', '요약'], ['settleCard', '정산표'], ['settleAnnualCard', '연간'], ['settleCatCard', '분류']],
   stock: [['stkPaneSummary', '요약'], ['stkPaneMy', '내 계좌'], ['stkPaneParent', '부모님'], ['stkPaneIdx', '지수/관심']],
   /* 러닝 탭 패널 바로가기 — 상단 제목줄(스크롤해도 위에 붙는 줄)에서 각 패널로 (2026-11-30 요청) */
   run: [['runSumCard', '요약'], ['runPbCard', 'PB'], ['runCalCard', '달력'],
-        ['runMainCard', '주요관심사'], ['runDetailCard', '세부지표'], ['runInbodyCard', '인바디']]
+        ['runMainCard', '주요관심사', '관심'], ['runDetailCard', '세부지표', '지표'], ['runInbodyCard', '인바디', '인바']]
 };
 function viewMonths(){
   if (VIEW === 'bank'){
@@ -13202,8 +13249,11 @@ function viewMonths(){
 }
 function renderJumpNav(){
   const nav = $('#jumpNav'); if (!nav) return;
+  /* 긴 이름은 좁은 화면용 짧은 이름을 함께 넣고 CSS 로 골라 씁니다 (2026-12-17) */
   nav.innerHTML = (JUMP_SETS[VIEW] || JUMP_SETS.card).map(x=>
-    '<button type="button" data-jump="' + x[0] + '">' + x[1] + '</button>').join('');
+    '<button type="button" data-jump="' + x[0] + '">' +
+    (x[2] ? '<span class="jlw">' + x[1] + '</span><span class="jln">' + x[2] + '</span>' : x[1]) +
+    '</button>').join('');
 }
 function setView(v, quiet){
   if (v !== 'bank' && v !== 'settle' && v !== 'stock' && v !== 'run') v = 'card';
@@ -19939,7 +19989,7 @@ function ibBind(){
   }
   setView(VIEW, true);      /* 저장된 탭(카드/현금/정산)을 그대로 열고, 패널 다로가기도 맞춥니다 */
   syncHdrVar();
-  const tb = document.querySelector('.topbar');
+  const tb = document.getElementById('topbarSticky') || document.querySelector('.topbar');
   if (tb && window.ResizeObserver) new ResizeObserver(()=>{ syncHdrVar(); jumpSpy(); }).observe(tb);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(()=> syncHdrVar());
   updateSyncLabel();
