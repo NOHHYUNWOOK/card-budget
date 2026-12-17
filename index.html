@@ -182,7 +182,7 @@ html{zoom:var(--ui-zoom,1)}
 /* 바로가기 줄 + 전체 자물쇠 (2026-12-17) — 자물쇠는 '내역' 오른쪽에 두되,
    바로가기가 옆으로 스크롤돼도 늘 제자리에 보이도록 스크롤 상자 밖에 둡니다. */
 .jumprow{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
-.jumprow #btnGlobalLock{flex:none;padding:5px 8px;min-width:31px;border-radius:999px}
+.jumprow #btnGlobalLock{flex:none;padding:5px 12px;min-width:44px;min-height:32px;border-radius:999px}
 /* 주식 탭: 기간·바로가기가 모두 숨어도 자물쇠는 탭과 같은 줄 오른쪽 끝에 남습니다 (2026-12-17) */
 body[data-view="stock"] .viewtabs{order:1;flex:0 0 auto}
 body[data-view="stock"] .topbar-tools{order:2;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end;min-width:auto}
@@ -211,7 +211,7 @@ body[data-view="stock"] .jumprow{flex:0 0 auto;justify-content:flex-end}
   .jumprow{gap:5px}
   .jumpnav{gap:2px}
   .jumpnav button{padding:4px 6px;font-size:11.5px}
-  .jumprow #btnGlobalLock{padding:4px 5px;min-width:28px}
+  .jumprow #btnGlobalLock{padding:4px 10px;min-width:44px;min-height:30px}
 }
 /* 좁은 폰(430px 이하)에서는 바로가기 이름을 짧게 — 칩 6~7개 + 자물쇠가 한 줄에 다 들어갑니다 (2026-12-17) */
 .jumpnav .jln{display:none}
@@ -221,7 +221,7 @@ body[data-view="stock"] .jumprow{flex:0 0 auto;justify-content:flex-end}
 }
 @media (max-width:360px){
   .jumpnav{gap:1px}
-  .jumpnav button{padding:4px 5px}
+  .jumpnav button{padding:4px 4px}
 }
 /* 바로가기로 이동한 패널을 잠깐 표시 */
 .jumpflash{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 1px #b9cdf7!important;transition:box-shadow .25s}
@@ -806,6 +806,8 @@ td.cat{white-space:nowrap}
    잠금(기본)이면 모든 탭·패널이 조회 전용, 풀면 모든 패널의 편집이 한꺼번에 열립니다. */
 .glockbtn{position:relative}
 .glockbtn .lk{display:inline-flex}
+/* (2026-12-18) 자물쇠 아이콘을 15px → 20px 로 키웁니다 — 버튼은 46×32px, 폰(430px 이하)은 44×30px */
+.glockbtn .lk svg{display:block;width:20px;height:20px}
 .glockbtn .lk-open{display:none}
 /* 자물쇠 아이콘 — 잠금·풀림 모두 노란 자물쇠 (2026-12-17 요청) */
 .glockbtn .lk svg rect{fill:#facc15;stroke:#c8890a;stroke-width:1.6}
@@ -815,6 +817,9 @@ td.cat{white-space:nowrap}
 .glockbtn.on:hover{background:#fef3c7;border-color:#e6bd63}
 .glockbtn.on .lk-closed{display:none}
 .glockbtn.on .lk-open{display:inline-flex}
+@media (max-width:430px){
+  .glockbtn .lk svg{width:19px;height:19px}
+}
 /* 항목별 체크박스 — 전체 자물쇠를 풀었을 때만 붙습니다 (2026-12-17) */
 .pickck{display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
 .pickck input{width:15px;height:15px;margin:0;accent-color:#2f6fed;cursor:pointer}
