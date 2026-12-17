@@ -1611,22 +1611,30 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
 .scg-h .yrall{margin-left:auto;font-size:11px;font-weight:800;color:#1d4ed8;background:#e8f0ff;
   border:1px solid #d3e2fd;border-radius:7px;padding:1px 7px;letter-spacing:-.01em;white-space:nowrap}
 .scg-cols,.scg-row{display:grid;gap:4px;align-items:center}
-.scg.w3 .scg-cols,.scg.w3 .scg-row{grid-template-columns:minmax(0,1fr) 88px 86px}
-.scg.w2 .scg-cols,.scg.w2 .scg-row{grid-template-columns:minmax(0,1fr) 86px}
+/* 잠금(기본) 3열: 항목 | 예산 | 실행 — 예전과 똑같이 폭을 다 채웁니다 */
+.scg.w3 .scg-cols,.scg.w3 .scg-row{grid-template-columns:minmax(0,1fr) var(--budw) var(--actw)}
+.scg.w2 .scg-cols,.scg.w2 .scg-row{grid-template-columns:minmax(0,1fr) var(--actw)}
+/* 자물쇠를 열면 맨 오른쪽 끝에 ⠿ 순서 손잡이 열 하나가 더 붙습니다 —
+   체크박스(항목명 왼쪽)와 손잡이가 떨어져 서로 잘못 눌리지 않습니다 (2026-12-17) */
+.scg.w3.open .scg-cols,.scg.w3.open .scg-row{grid-template-columns:minmax(0,1fr) var(--budw) var(--actw) var(--gw)}
+.scg.w2.open .scg-cols,.scg.w2.open .scg-row{grid-template-columns:minmax(0,1fr) var(--actw) var(--gw)}
 .scg-cols{padding:7px 0 5px;font-size:10.5px;font-weight:800;color:#111827}
 /* 열 제목(예산·실행)은 칸 가운데 — 항목 제목만 왼쪽 (2026-11-24) */
 .scg-cols .num{text-align:center;padding-left:0;padding-right:0}
 /* 예산 열을 조금 왼쪽으로(여백) 당기고, 예산·실행 사이에 세로줄 (2026-11-24) */
-.scg.w3{--actw:86px;--budw:88px}
+.scg.w3{--actw:86px;--budw:88px;--gw:16px;--cg:4px}
+.scg.w2{--actw:86px;--gw:16px;--cg:4px}
 .scg.w3 .scg-row .num.bud{padding-right:12px}
 .scg.w3 .scg-row .num.act{padding-left:12px;border-radius:0}
 .scg.w3 .scg-row .num.act{align-self:stretch;display:flex;align-items:center;justify-content:flex-end}
 .scg.w3 .scg-cols,.scg.w3 .scg-row{position:relative}
 .scg.w3 .scg-cols::after,.scg.w3 .scg-row::after{content:'';position:absolute;top:0;bottom:0;right:calc(var(--actw) + 2px);
   width:1px;background:#dfe4ee;pointer-events:none}
+.scg.w3.open .scg-cols::after,.scg.w3.open .scg-row::after{right:calc(var(--gw) + var(--cg) + var(--actw) + 2px)}
 /* 예산 열 왼쪽(항목/예산 경계)에도 세로줄 — 헤더부터 총합 행까지 (2026-11-24) */
 .scg.w3 .scg-cols::before,.scg.w3 .scg-row::before{content:'';position:absolute;top:0;bottom:0;
-  right:calc(var(--actw) + var(--budw) + 6px);width:1px;background:#dfe4ee;pointer-events:none}
+  right:calc(var(--actw) + var(--cg) + var(--budw) + 2px);width:1px;background:#dfe4ee;pointer-events:none}
+.scg.w3.open .scg-cols::before,.scg.w3.open .scg-row::before{right:calc(var(--gw) + var(--cg) + var(--actw) + var(--cg) + var(--budw) + 2px)}
 .scg-row{padding:5px 0;border-bottom:1px solid var(--line2);font-size:12.8px;min-height:32px}
 .scg-row:last-child{border-bottom:0}
 .scg-row .inm{min-width:0;text-align:left;border:0;background:transparent;padding:1px 2px;border-radius:6px;font:inherit;
@@ -1656,14 +1664,17 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
 /* 모으기 이체 2행도 이름은 고칠 수 있습니다 — 자리·부호·검정색은 그대로 (2026-11-25) */
 .scg-row.mv .inm.fixed.mvname{cursor:pointer;text-decoration:underline dotted rgba(17,24,39,.28);text-underline-offset:3px;text-decoration-thickness:1px}
 .scg-row.mv .inm.fixed.mvname:hover{background:var(--acs);color:#111827;text-decoration-color:rgba(17,24,39,.55)}
-/* 정산 요약 항목 순서 드래그 — 왼쪽 ⠿ 핸들. 이월금·총합에는 없음 (2026-11-25)
+/* 정산 요약 항목 순서 드래그 — 맨 오른쪽 끝 ⠿ 핸들. 이월금·총합에는 없음 (2026-11-25 → 2026-12-17 오른쪽 끝으로)
    touch-action:none 으로 모바일에서도 손가락 드래그가 페이지 스크롤과 겹치지 않게 합니다 */
 .scg-row .nmcell{display:flex;align-items:center;gap:2px;min-width:0}
 .scg-row .nmcell > .inm{flex:1 1 auto;min-width:0}
 .scg-row .scgrip{display:inline-flex;align-items:center;justify-content:center;width:13px;height:18px;flex:none;
+  justify-self:end;align-self:center;
   border-radius:5px;color:#c3cad6;cursor:grab;touch-action:none;opacity:.5;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .scg-row .scgrip svg{display:block;pointer-events:none}
+/* ⠿ 열이 없는 표(잠금·연도 보기)에서는 손잡이도 보이지 않게 — 칸이 모자라 줄이 밀리는 일 방지 */
+.scg:not(.open) .scgrip{display:none}
 .scg-row:hover .scgrip{opacity:1}
 .scg-row .scgrip:hover{background:rgba(17,24,39,.06);color:#78808e}
 .scg-row .scgrip:active{cursor:grabbing;color:#1d4ed8}
@@ -1740,8 +1751,7 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
   .sc2{grid-template-columns:repeat(3,minmax(0,1fr))}
   .scg{padding:8px 10px 10px}
   .scg.w3{--actw:84px;--budw:84px}
-  .scg.w3 .scg-cols,.scg.w3 .scg-row{grid-template-columns:minmax(0,1fr) 84px 84px}
-  .scg.w2 .scg-cols,.scg.w2 .scg-row{grid-template-columns:minmax(0,1fr) 84px}
+  .scg.w2{--actw:84px}
   .scg-row{font-size:12px}
   .scg-row button.num{font-size:12px}
   .scg-h .nm{font-size:14px}
@@ -1757,9 +1767,8 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
   .scg-h .nm{font-size:15.5px}
   /* 윗줄 전체 폭이 된 우리은행 — 항목명 자리를 넉넉히 두고 예산·실행 열은 조금 넓게 */
   .scg.w3{--actw:94px;--budw:96px}
-  .scg.w3 .scg-cols,.scg.w3 .scg-row{grid-template-columns:minmax(0,1fr) 96px 94px}
   /* 아랫줄 2열 토스 두 계좌 — 긴 항목명(토스페이충전_알리구매 등)이 잘리지 않게 실행 열을 조금 줄임 */
-  .scg.w2 .scg-cols,.scg.w2 .scg-row{grid-template-columns:minmax(0,1fr) 80px}
+  .scg.w2{--actw:80px}
   .scg-row{font-size:12.6px}
   .scg-row button.num{font-size:12.4px}
   .scg-row .inm{font-size:12.6px;padding:1px 4px}
@@ -1775,8 +1784,7 @@ th.sortable .sarr{font-size:11px;font-weight:800;color:#1d4ed8;margin-left:1px}
   .scg-h .nm{font-size:15.5px}
   .scg-h .add{font-size:11.5px;padding:4px 9px}
   .scg.w3{--actw:82px;--budw:82px}
-  .scg.w3 .scg-cols,.scg.w3 .scg-row{grid-template-columns:minmax(0,1fr) 82px 82px}
-  .scg.w2 .scg-cols,.scg.w2 .scg-row{grid-template-columns:minmax(0,1fr) 82px}
+  .scg.w2{--actw:82px}
   .scg.w3 .scg-row .num.bud{padding-right:8px}
   .scg.w3 .scg-row .num.act{padding-left:8px}
   /* 세로 스택에서는 잠금 상태의 빈 채움 행을 숨겨 여백이 늘지 않게 (2026-11-24 → 2026-11-25)
@@ -14578,7 +14586,7 @@ function bankSumRowHtml(month, acc, row, wide, unlocked){
         (picked ? ' checked' : '') + ' aria-label="' + esc(label) + ' 선택"></label>'
     : '';
   return '<div class="scg-row' + (isMove ? ' mv' : (isTr ? ' mv tr' : '')) + (picked ? ' picked' : '') + '" data-item="' + esc(row.item) + '"' + (pin ? ' data-pin="1"' : '') + '>' +
-    '<span class="nmcell">' + ck + grip + nameCell + '</span>' + budCell + actCell + '</div>';
+    '<span class="nmcell">' + ck + nameCell + '</span>' + budCell + actCell + grip + '</div>';   /* ⠿ 는 맨 오른쪽 끝 (2026-12-17) */
 }
 /* 계좌 표 맨 아래 총합 행 — 예산 합(우리은행)·실행 합을 수입·지출 합산 순합계로 (2026-11-24) */
 function bankSumTotalHtml(month, acc){
@@ -14687,7 +14695,7 @@ function scGroupHtml(month, acc, rowsArg, padN){
     body = '<div class="scg-row"><span class="inm" style="color:var(--muted);font-weight:600;cursor:default">아직 항목이 없습니다</span></div>';
   }
   if (editingNew) body += scEditHtml(month, acc);
-  return '<section class="scg ' + (wide ? 'w3' : 'w2') + '" style="' + bankAccVars(acc) + '" data-acc="' + esc(acc) + '">' +
+  return '<section class="scg ' + (wide ? 'w3' : 'w2') + (unlocked ? ' open' : '') + '" style="' + bankAccVars(acc) + '" data-acc="' + esc(acc) + '">' +
     '<div class="scg-h"><span class="dot"></span><span class="nm">' + esc(acc) + bankAccAliasHtml(acc) + '</span>' +
       (unlocked ? '<button type="button" class="add" data-scadd="' + esc(acc) + '" title="' + esc(acc) + '에 항목 더하기">＋ 항목</button>' : '') + '</div>' +
     '<div class="scg-cols"><span>항목</span>' + (wide ? '<span class="num bud">예산</span>' : '') + '<span class="num act sep">실행</span></div>' +
