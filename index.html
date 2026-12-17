@@ -183,8 +183,10 @@ html{zoom:var(--ui-zoom,1)}
    바로가기가 옆으로 스크롤돼도 늘 제자리에 보이도록 스크롤 상자 밖에 둡니다. */
 .jumprow{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
 .jumprow #btnGlobalLock{flex:none;padding:5px 8px;min-width:31px;border-radius:999px}
-/* 주식 탭: 기간·바로가기가 모두 숨어도 자물쇠는 줄 오른쪽 끝에 남습니다 */
-body[data-view="stock"] .jumprow{flex:1 1 100%;justify-content:flex-end}
+/* 주식 탭: 기간·바로가기가 모두 숨어도 자물쇠는 탭과 같은 줄 오른쪽 끝에 남습니다 (2026-12-17) */
+body[data-view="stock"] .viewtabs{order:1;flex:0 0 auto}
+body[data-view="stock"] .topbar-tools{order:2;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end;min-width:auto}
+body[data-view="stock"] .jumprow{flex:0 0 auto;justify-content:flex-end}
 @media (min-width:1100px){
   .topbar-tools{order:0;flex:0 1 auto;margin-top:0;padding-top:0;border-top:0;gap:10px}
   .topbar-tools #monthSeg{max-width:none}
