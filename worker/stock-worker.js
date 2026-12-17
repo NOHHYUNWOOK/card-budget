@@ -724,6 +724,7 @@ function bankItemOf(account, name, dir){
     if (/내\s*토스뱅크/.test(n) || /우리/.test(n)) return dir === 'out' ? '우리보내기' : '우리받기';
     return '기타';
   }
+  if (/의료비/.test(n)) return '의료비';
   if (/(삼성카드|KB\s*국민|현대카드|우리카드|롯데카드|신한카드|하나카드|카드\(주\)|카드요금)/i.test(n)) return '카드요금';
   if (/토뱅|토스뱅크|토스/.test(n)) return dir === 'out' ? '모으기채우기' : '모으기꺼내기';
   return '기타현금사용';
