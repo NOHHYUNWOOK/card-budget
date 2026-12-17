@@ -754,7 +754,6 @@ td.cat{white-space:nowrap}
 /* ---------- 패널 자물쇠 토글 (2026-11-25) ----------
    편집할 수 있는 모든 패널은 제목 옆 자물쇠 하나로 편집을 열고 닫습니다. 기본은 잠금.
    잠긴 동안에는 조회용 UI(검색·필터·하이라이트 색 필터)만 남고 편집 손잡이는 사라집니다. */
-.lockslot{display:inline-flex;flex:none}
 .lockbtn{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;flex:none;
   border:1px solid #e2e7f0;background:#fff;color:#9aa3b2;border-radius:9px;padding:0;cursor:pointer;
   transition:background .15s,border-color .15s,color .15s,box-shadow .15s;vertical-align:middle}
@@ -767,8 +766,45 @@ td.cat{white-space:nowrap}
 .lockbtn.on:hover{background:#e3edff;border-color:#7fabf4}
 .lockbtn.on .lk-closed{display:none}
 .lockbtn.on .lk-open{display:inline-flex}
-.card-head h2 + .lockslot{margin-left:-4px}
-.limit-head .lbl + .lockslot{margin-left:4px}
+
+/* ---------- 상단 통합 자물쇠 (2026-12-17) ----------
+   패널마다 제목 옆에 있던 자물쇠를 상단 고정 바의 자물쇠 하나로 합쳤습니다.
+   잠금(기본)이면 모든 탭·패널이 조회 전용, 풀면 모든 패널의 편집이 한꺼번에 열립니다. */
+.glockbtn{position:relative}
+.glockbtn .lk{display:inline-flex}
+.glockbtn .lk-open{display:none}
+.glockbtn.on{color:#1d4ed8;border-color:#9dbcf7;background:#eef4ff;box-shadow:0 0 0 2px rgba(59,130,246,.14)}
+.glockbtn.on:hover{background:#e3edff;border-color:#7fabf4}
+.glockbtn.on .lk-closed{display:none}
+.glockbtn.on .lk-open{display:inline-flex}
+/* 항목별 체크박스 — 전체 자물쇠를 풀었을 때만 붙습니다 (2026-12-17) */
+.pickck{display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.pickck input{width:15px;height:15px;margin:0;accent-color:#2f6fed;cursor:pointer}
+/* 선택 합계 칩이 길어질 때 — 좁은 화면에서도 넘치지 않고 줄을 바꿔 씁니다 */
+.scsum.wrap{white-space:normal;flex-wrap:wrap;max-width:100%;row-gap:2px;text-align:left}
+.scsum.wrap .x{margin-left:2px}
+/* 🏆 Top10 — 체크박스가 붙는 동안 첫 칸 하나 더 */
+#topList.picking .top-row{grid-template-columns:16px 24px minmax(0,1fr) auto}
+.top-row.sel-on{background:#f1f6ff}
+.top-row.sel-on:hover{background:#e9f1ff}
+/* 🏦 계좌내역 — 항목 체크 표시 */
+#bankItems .scg-row .nmcell > .scgck{margin-right:1px}
+#bankItems .scg-row.picked{background:#f4f8ff;border-radius:6px}
+/* 카드별 한도 타일 — 누르면 카드사 상세 내역으로 내려갑니다 (2026-12-17) */
+div.lim-item[data-limcard]{cursor:pointer}
+div.lim-item[data-limcard]:hover{border-color:#cfd6e4;background:#fff}
+div.lim-item[data-limcard]:active{transform:scale(.995)}
+.lim-item .lim-edit{margin-left:4px;flex:none;width:20px;height:20px;border-radius:6px;
+  border:1px solid #cfe0ff;background:#eef4ff;color:#1d4ed8;font-size:11px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;line-height:1}
+.lim-item .lim-edit:hover{background:#e3edff;border-color:#9dbcf7}
+@media (max-width:560px){ .lim-item .lim-edit{width:18px;height:18px;font-size:10px;margin-left:2px} }
+/* 좁은 화면 — 부제가 길어도(빈 가계부 안내) 상단 아이콘 줄이 다음 줄로 밀리지 않게 부제만 접습니다 (2026-12-17) */
+@media (max-width:560px){
+  .brand{min-width:0}
+  .brand > div{min-width:0}
+  .brand p{max-width:112px}
+}
 /* 잠긴 패널 — 조회용 UI만 남기고 편집 손잡이는 감춥니다 */
 /* 잠겨 있어도 '분류' 배지는 눌러서 바로 바꿀 수 있습니다 (2026-11-29 사용자 요청). 카드사 배지·하이라이트·미반영은 잠금 유지 */
 .locked .catbtn.cardbtn,.locked .hlbtn,.locked .exctag{cursor:default;pointer-events:none}
@@ -2694,6 +2730,13 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
         <button data-mode="mine">내 데이터</button>
         <button data-mode="empty">빈 가계부</button>
       </div>
+      <!-- 🔒 전체 자물쇠 (2026-12-17) — 패널마다 있던 자물쇠를 이 하나로 합쳤습니다.
+           잠금=모든 탭·패널 조회 전용 / 풀림=한도·상세·계좌내역·지출계획·정산 예산까지 한꺼번에 편집 -->
+      <button type="button" class="btn hdr-icobtn glockbtn" id="btnGlobalLock" aria-pressed="false"
+        title="전체 자물쇠 · 누르면 모든 패널의 편집을 엽니다" aria-label="전체 잠금">
+        <span class="lk lk-closed" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6"/><circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg></span>
+        <span class="lk lk-open" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.6a3.8 3.8 0 0 1 7.4-1.5"/><circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg></span>
+      </button>
       <button type="button" class="btn hdr-icobtn" id="btnCardCfg" title="카드 설정 (추가·이름·색·순서·한도·혜택)" aria-label="카드 설정"><span class="ic" aria-hidden="true">💳</span></button>
       <button type="button" class="btn hdr-icobtn" id="btnAccCfg" title="계좌 설정 (추가·이름·색·별칭·삭제)" aria-label="계좌 설정">
         <!-- 통장 모양 아이콘 — 💳 카드 아이콘과 같은 19px, 같은 자리 (2026-11-27) -->
@@ -2732,8 +2775,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
     <div class="limit-box" id="limitBox">
       <div class="limit-head">
         <span class="lbl">카드별 한도</span>
-        <span class="lockslot" data-lock="limit"></span>
-        <span class="hint" id="limitHint"></span>
+          <span class="hint" id="limitHint"></span>
       </div>
       <div class="limit-grid" id="limitGrid"></div>
       <div class="fb-box" id="fbBox">
@@ -2789,6 +2831,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <div class="card-head">
         <h2>분류</h2>
         <span class="hint">누르면 필터</span>
+        <span class="scsum hidden" id="catPickSum" aria-live="polite"></span>
       </div>
       <div class="donut-wrap">
         <div class="donut-box">
@@ -2805,6 +2848,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
     <div class="card-head">
       <h2>이달의 카드사용 Top10</h2>
       <span class="tm-chip" id="topPeriod"></span>
+      <span class="scsum hidden" id="topPickSum" aria-live="polite"></span>
       <span class="top-sum" id="topSum"></span>
     </div>
     <ol class="top-list" id="topList"></ol>
@@ -2816,8 +2860,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
     <div class="card-head" style="padding-bottom:10px">
       <h2>상세 내역</h2>
       <span class="dtl-tools">
-        <span class="lockslot" data-lock="cardDetail"></span>
-        <button type="button" class="dtlbtn pinbtn" data-dtlpin="1" aria-pressed="true" aria-label="상세 내역 틀고정" title="틀고정 켜짐">📌</button>
+          <button type="button" class="dtlbtn pinbtn" data-dtlpin="1" aria-pressed="true" aria-label="상세 내역 틀고정" title="틀고정 켜짐">📌</button>
         <button type="button" class="dtlbtn filtbtn" data-dtlfilt="card" aria-expanded="true" aria-controls="cardFilterBox" title="검색·필터 접기">필터 <span class="car">▾</span></button>
       </span>
       <span class="hint" id="tableHint"></span>
@@ -2907,8 +2950,8 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   <section class="card cv-bank" id="bankItemsCard">
     <div class="card-head">
       <h2>계좌내역</h2>
-      <span class="lockslot" data-lock="bankItems"></span>
       <span class="scsum hidden" id="scSelSum" aria-live="polite"></span>
+      <span class="scsum hidden" id="scRowSelSum" aria-live="polite"></span>
       <span class="hint" id="bankItemsHint"></span>
     </div>
     <div class="sc2" id="bankItems"></div>
@@ -2917,7 +2960,6 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   <section class="card cv-bank" id="bankPlanCard">
     <div class="card-head">
       <h2>월급 기준 지출계획</h2>
-      <span class="lockslot" data-lock="bankPlan"></span>
       <span class="hint" id="planHint"></span>
     </div>
     <div id="planBody"></div>
@@ -2945,8 +2987,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
     <div class="card-head" style="padding-bottom:10px">
       <h2>현금 상세 내역</h2>
       <span class="dtl-tools">
-        <span class="lockslot" data-lock="bankDetail"></span>
-        <button type="button" class="dtlbtn pinbtn" data-dtlpin="1" aria-pressed="true" aria-label="현금 상세 내역 틀고정" title="틀고정 켜짐">📌</button>
+          <button type="button" class="dtlbtn pinbtn" data-dtlpin="1" aria-pressed="true" aria-label="현금 상세 내역 틀고정" title="틀고정 켜짐">📌</button>
         <button type="button" class="dtlbtn filtbtn" data-dtlfilt="bank" aria-expanded="true" aria-controls="bankFilterBox" title="검색·필터 접기">필터 <span class="car">▾</span></button>
       </span>
       <span class="hint" id="bankTableHint"></span>
@@ -3016,7 +3057,6 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
   <section class="card cv-settle" id="settleCard">
     <div class="card-head">
       <h2>정산</h2>
-      <span class="lockslot" data-lock="settle"></span>
       <span class="tm-chip" id="settleMonthChip"></span>
       <span class="hint" id="settleHint">예산 칸을 눌러 수정 · 집행은 자동</span>
     </div>
@@ -4439,17 +4479,19 @@ function limitTileHtml(c, ctx, unlocked){
   const nm = '<span class="dot" style="background:'+cardColor(c)+'"></span>' +
     '<span class="nm">' + esc(shortCard(c)) + als + '</span>' +
     '<span class="use' + (used ? '' : ' zero') + '">' + fmt(used) + '원</span>';
-  /* 잠금 상태에서는 누를 수 없는 div 로 그립니다 — 칸을 눌러도 한도 입력줄이 열리지 않습니다 */
-  const tag = unlocked ? 'button' : 'div';
-  const tap = unlocked ? ' type="button" data-limcard="'+esc(c)+'"' : '';
+  /* 타일 자체는 늘 div — 누르면 아래 상세 내역에서 그 카드사만 봅니다 (2026-12-17).
+     한도 금액 고치기는 풀린 상태에서만 나타나는 ✎ 버튼이 맡습니다. */
+  const tag = 'div';
+  const tap = ' data-limcard="'+esc(c)+'" role="button" tabindex="0"';
+  const ed = unlocked ? '<button type="button" class="lim-edit" data-limedit="'+esc(c)+'" title="'+esc(shortCard(c))+' 월 한도 고치기" aria-label="'+esc(shortCard(c))+' 월 한도 고치기">✎</button>' : '';
   if (!limitIsSet(c)){
     /* 한도를 아직 안 정한 카드도 혜택 실적 분산(전월/당월)은 같은 자리에 보여 줍니다 (2026-11-27 · 12-04) */
     const bs0 = benefitSplit(c, ctx.month);
     const upHtml = bs0 ? benefitSplitHtml(bs0) : '';
-    return '<'+tag+' class="lim-item unset"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 월 한도 설정' : ' 월 한도 — 제목 옆 자물쇠를 열어 입력')+'">'+
-      '<span class="top">'+nm+'</span>'+
+    return '<'+tag+' class="lim-item unset'+(unlocked ? ' unlocked' : '')+'"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 내역 보기 · ✎로 한도 입력' : ' 내역 보기 (한도는 위 자물쇠를 열고 ✎)')+'">'+
+      '<span class="top">'+nm+ed+'</span>'+
       '<span class="rem">한도 설정</span>'+
-      '<span class="meta"><span class="mt">'+(unlocked ? '눌러서 한도 입력' : '자물쇠를 열어 입력')+'</span>'+upHtml+'</span>'+
+      '<span class="meta"><span class="mt">'+(unlocked ? '눌러서 내역 · ✎로 한도 입력' : '눌러서 내역 보기')+'</span>'+upHtml+'</span>'+
       '</'+tag+'>';
   }
   const rem = lim - used;                     /* 0원 한도면 남은 한도 = −사용액 */
@@ -4460,8 +4502,8 @@ function limitTileHtml(c, ctx, unlocked){
   /* 혜택(실적) 1일~말일 기준 카드 — 13일 경계로 나눈 전월/당월 사용액을 한도 아래 줄에 (2026-11-27 · 12-04) */
   const bs = benefitSplit(c, ctx.month);
   const bpHtml = bs ? benefitSplitHtml(bs) : '';
-  return '<'+tag+' class="lim-item'+(over ? ' over' : (near ? ' near' : ''))+'"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 한도 수정' : ' 한도 — 제목 옆 자물쇠를 열어 수정')+(limitFormulaOf(c) ? ' · ' + esc(limitFormulaOf(c)) : '')+'">'+
-    '<span class="top">'+nm+'</span>'+
+  return '<'+tag+' class="lim-item'+(over ? ' over' : (near ? ' near' : ''))+(unlocked ? ' unlocked' : '')+'"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 내역 보기 · ✎로 한도 수정' : ' 내역 보기 (한도는 위 자물쇠를 열고 ✎)')+(limitFormulaOf(c) ? ' · ' + esc(limitFormulaOf(c)) : '')+'">'+
+    '<span class="top">'+nm+ed+'</span>'+
     '<span class="rem">'+(over ? '−' : '')+fmt(Math.abs(rem))+'<small>원 '+(over ? '초과' : '남음')+'</small></span>'+
     '<span class="bar"><i style="width:'+p+'%"></i></span>'+
     '<span class="meta"><span class="mt">한도 '+(lim ? shortKrw(lim) : '0원')+'</span>'+bpHtml+'</span>'+
@@ -4498,8 +4540,22 @@ function renderLimits(){
   grid.innerHTML = cards.map(c=> limitEdit === c ? limitEditorHtml(c) : limitTileHtml(c, ctx, unlocked)).join('');
   renderFeedback(ctx);
 }
+/* 카드별 한도 타일을 누르면 — 아래 상세 내역으로 내려가 그 카드사 내역만 보이게 (2026-12-17).
+   카드사 칩은 그 카드 하나만 켜고, 다른 카드사를 가리던 분류·검색·기간 필터는 풉니다. */
+function limitGoto(c){
+  const name = String(c || '').trim();
+  if (!name) return;
+  limitEdit = null;
+  F.cards = [name];
+  F.categories = []; F.q = ''; F.hl = ''; F.date = null; F.from = null; F.to = null;
+  S.ui.limit = 20;
+  const s1 = $('#search'); if (s1) s1.value = '';
+  renderAll();
+  jumpTo('detailCard');
+  toast(shortCard(name) + ' 내역만 보고 있습니다 — 카드사 칩을 다시 누르면 전체', 2600);
+}
 function openLimitEditor(c){
-  if (!lockOpen('limit')){ toast('카드별 한도가 잠겨 있습니다 — 제목 옆 자물쇠를 열어 주세요'); return; }
+  if (!lockOpen('limit')){ toast('카드별 한도가 잠겨 있습니다 — 위쪽 전체 자물쇠를 열어 주세요'); return; }
   limitEdit = c; renderLimits();
   const i = $('#limInput');
   if (i){ i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch(e){} }
@@ -5229,6 +5285,7 @@ function renderDonut(rows, sum){
     box.innerHTML = '<div class="empty">표시할 내역이 없습니다</div>';
     legend.innerHTML = '';
     center.innerHTML = '';
+    CAT_LAST = []; renderCatPickSum();
     return;
   }
   const entries = [];
@@ -5268,14 +5325,19 @@ function renderDonut(rows, sum){
   box.innerHTML = svg;
   center.innerHTML = '';
 
+  /* 전체 자물쇠를 풀었을 때만 분류 줄마다 체크박스 — 고른 분류 합계는 제목 옆 칩에 (2026-12-17) */
+  const picking = !!GLOCK;
   legend.innerHTML = list.map(e=>{
     const on = active.indexOf(e.name) >= 0;
     return '<div class="lg'+(on?' on':'')+'" data-cat="'+esc(e.name)+'" data-tip="<b>'+esc(e.name)+'</b><br>'+fmt(e.amount)+'원 · '+e.count+'건">'+
+      (picking ? '<label class="pickck" title="체크해서 고른 분류 합계 보기"><input type="checkbox" data-catck="'+esc(e.name)+'"'+(CATSEL.has(e.name)?' checked':'')+' aria-label="'+esc(e.name)+' 선택"></label>' : '')+
       '<span class="dot" style="background:'+e.color+'"></span>'+
       '<span class="nm">'+esc(e.name)+'</span>'+
       '<span class="pc">'+pctTxt(e.amount,total)+'</span>'+
       '<span class="am">'+fmt(e.amount)+'</span></div>';
   }).join('');
+  CAT_LAST = list;
+  renderCatPickSum();
 }
 
 /* ============================================================
@@ -6198,9 +6260,17 @@ function renderTop10(){
   if (sumEl) sumEl.innerHTML = '';
   if (!pool.length){
     list.innerHTML = '<li class="top-empty">' + (allPeriod ? '결제 내역이 없습니다' : periodLabel(F.month) + '에는 결제 내역이 없습니다') + '</li>';
+    TOP10SEL.clear(); renderTopPickSum();
     return;
   }
   const top = pool.slice(0, 10);
+  /* 전체 자물쇠를 풀었을 때만 줄마다 체크박스 — 체크한 건의 합계는 제목 옆 칩에 (2026-12-17) */
+  const picking = !!GLOCK;
+  list.classList.toggle('picking', picking);
+  if (picking){
+    const live = new Set(top.map(r=> r.id));
+    Array.from(TOP10SEL).forEach(id=>{ if (!live.has(id)) TOP10SEL.delete(id); });
+  } else if (TOP10SEL.size){ TOP10SEL.clear(); }
   const topSum = top.reduce((s,r)=> s + r.amount, 0);
   /* 비중의 분모는 바로 아래 상세 내역 '합계'와 같은 값(미반영 제외·취소 포함 순합계)으로 맞춥니다.
      화면에서 Top10 합계 ÷ 상세 내역 합계를 직접 확인할 수 있게 하기 위해서입니다. */
@@ -6211,9 +6281,14 @@ function renderTop10(){
     (periodSum > 0 ? '<span class="rt" title="이 기간 합계 ' + fmt(periodSum) + '원(' + fmt(periodN) + '건) 중 상위 ' + fmt(top.length) + '건">합계 대비 ' + (pct(topSum, periodSum) >= 100 ? '100' : pct(topSum, periodSum).toFixed(1)) + '%</span>' : '');
   list.innerHTML = top.map((r,i)=>{
     const memo = String(r.memo || '').trim();
-    return '<li class="top-row" data-topid="' + esc(r.id) + '" tabindex="0" role="button" ' +
+    const pick = picking
+      ? '<label class="pickck" title="체크해서 고른 건 합계 보기"><input type="checkbox" data-topck="' + esc(r.id) + '"' +
+          (TOP10SEL.has(r.id) ? ' checked' : '') + ' aria-label="' + esc(r.merchant || '가맹점 없음') + ' ' + fmt(r.amount) + '원 선택"></label>'
+      : '';
+    return '<li class="top-row' + (TOP10SEL.has(r.id) ? ' sel-on' : '') + '" data-topid="' + esc(r.id) + '" tabindex="0" role="button" ' +
       'title="' + esc((r.merchant || '') + (memo ? ' · ' + memo : '') + ' — 눌러서 상세 내역에서 보기') + '" ' +
       'aria-label="' + (i+1) + '위 ' + esc(r.merchant || '가맹점 없음') + ' ' + fmt(r.amount) + '원 — 상세 내역에서 보기">' +
+      pick +
       '<span class="rk">' + (i+1) + '</span>' +
       '<span class="tp-tx"><span class="tp-nm">' + esc(r.merchant || '(가맹점 없음)') + '</span>' +
         '<span class="tp-l2"><i class="dot" style="background:' + cardColor(r.card) + '"></i>' +
@@ -6225,6 +6300,7 @@ function renderTop10(){
       '<span class="tp-am">' + fmt(r.amount) + '<small>원</small></span>' +
       '</li>';
   }).join('');
+  renderTopPickSum();
 }
 /* Top10 행을 누르면 아래 상세 내역의 그 거래로 이동 — 표에 안 보이던 거래면 묶음(20건)을 늘려 보여 줍니다 */
 function top10Goto(id){
@@ -6242,12 +6318,14 @@ function top10Goto(id){
   setTimeout(()=> tr.classList.remove('rowflash'), 1800);
 }
 document.addEventListener('click', ev=>{
+  if (ev.target.closest && ev.target.closest('.pickck')) return;   /* 체크박스는 합계 선택만 — 이동하지 않음 */
   const li = ev.target.closest && ev.target.closest('#topList [data-topid]');
   if (!li) return;
   top10Goto(li.dataset.topid);
 });
 document.addEventListener('keydown', ev=>{
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  if (ev.target.closest && ev.target.closest('.pickck')) return;
   const li = ev.target.closest && ev.target.closest('#topList [data-topid]');
   if (!li) return;
   ev.preventDefault();
@@ -6342,80 +6420,203 @@ let EDITMODE = false;
 let SELROWS = new Set();              /* 편집 모드에서 고른 거래 id */
 
 /* ============================================================
-   패널 자물쇠 토글 (2026-11-25)
-   편집할 수 있는 패널은 모두 제목 옆 자물쇠 하나로 편집을 열고 닫습니다.
-   · 잠금(기본) = 조회만. 편집 손잡이(⠿)·수정/삭제 버튼·추가 버튼이 숨고, 칸을 눌러도 편집창이 열리지 않습니다.
-   · 풀림 = 그 패널의 편집 기능이 모두 살아나고, 자물쇠가 열린 모양 + 파란 강조로 바뀝니다.
-   패널마다 따로 열고 닫습니다(다른 패널의 자물쇠는 그대로).
+   전체 자물쇠 (2026-12-17) — 상단 고정 바의 자물쇠 하나로 모든 탭·패널을 엽니다.
+   패널마다 제목 옆에 있던 자물쇠(2026-11-25)를 이 하나로 합쳤습니다.
+   · 잠금(🔒, 기본) = 조회만. 편집 손잡이(⠿)·수정/삭제 버튼·추가 버튼이 숨고, 칸을 눌러도 편집창이 열리지 않습니다.
+   · 풀림(🔓) = 카드별 한도 · 카드 상세 · 계좌내역 · 월급 지출계획 · 현금 상세 · 정산 예산이 한꺼번에 열립니다.
    카드·현금 상세내역은 잠금/풀림이 기존 편집 모드(EDITMODE·BEDITMODE)와 같은 상태입니다.
    ============================================================ */
-const LOCKS = {limit: false, bankItems: false, bankPlan: false, settle: false};   /* true = 풀림 (상세내역 2개는 EDITMODE·BEDITMODE 가 맡음) */
-const LOCK_META = {
-  limit:     {name: '카드별 한도', tip: '카드별 한도 잠금을 풀었습니다 — 한도 칸을 눌러 고치세요'},
-  bankItems: {name: '계좌내역',   tip: '계좌내역 잠금을 풀었습니다 — 항목·예산·실행을 누르면 고쳐지고, ⠿로 순서를 바꿉니다'},
-  settle:    {name: '정산 Simulation', tip: '정산 예산 잠금을 풀었습니다 — 예산 칸을 눌러 고치세요'},
-  bankPlan:  {name: '월급 지출계획', tip: '월급 지출계획 잠금을 풀었습니다 — 항목을 눌러 고치고, ＋ 항목으로 더하며, ⋮⋮ 끌기·▲▼로 순서를 바꿉니다'},
-  cardDetail:{name: '카드 상세 내역', tip: '상세 내역 잠금을 풀었습니다 — ✎로 날짜·가맹점·금액·비고 수정, ⊘로 결제예정 미반영, ⠿로 순서 바꾸기, 골라서 삭제'},
-  bankDetail:{name: '현금 상세 내역', tip: '현금 상세 잠금을 풀었습니다 — 행을 눌러 고치고, 골라서 지우고, ⠿로 순서를 바꿉니다'}
-};
-const LOCK_SVG_CLOSED = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-  '<rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6"/>' +
-  '<circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg>';
-const LOCK_SVG_OPEN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-  '<rect x="4.6" y="10.4" width="14.8" height="9.9" rx="2.7"/><path d="M8.2 10.4V7.6a3.8 3.8 0 0 1 7.4-1.5"/>' +
-  '<circle cx="12" cy="15.1" r="1.1" fill="currentColor" stroke="none"/></svg>';
-/* 그 패널의 편집이 열려 있는가 (true = 풀림) */
-function lockOpen(key){
-  if (key === 'cardDetail') return !!EDITMODE;
-  if (key === 'bankDetail') return !!BEDITMODE;
-  return !!LOCKS[key];
-}
+const LOCKS = {limit: false, bankItems: false, bankPlan: false, settle: false};   /* true = 풀림 — 이제 넷이 늘 같은 값을 씁니다 */
+let GLOCK = false;                                  /* 전체 자물쇠: true = 모든 탭·패널 풀림 */
+/* 그 패널의 편집이 열려 있는가 (true = 풀림) — 이제 모든 패널이 전체 자물쇠 하나를 따릅니다 */
+function lockOpen(key){ return !!GLOCK; }
 /* 자물쇠 버튼(아이콘·툴팁)과 패널 잠금 클래스를 한곳에서 맞춥니다 */
 function renderLocks(){
-  Array.prototype.forEach.call(document.querySelectorAll('.lockslot[data-lock]'), slot=>{
-    const key = slot.dataset.lock;
-    const on = lockOpen(key);
-    const m = LOCK_META[key] || {name: '편집'};
-    slot.innerHTML = '<button type="button" class="lockbtn' + (on ? ' on' : '') + '" data-locktoggle="' + key + '" ' +
-      'aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(m.name) + ' 편집 ' + (on ? '풀림' : '잠김') + '" ' +
-      'title="' + esc(on ? '풀림 — 누르면 이 패널을 잠급니다' : '잠김 — 누르면 이 패널의 편집을 엽니다') + '">' +
-      '<span class="lk lk-closed">' + LOCK_SVG_CLOSED + '</span><span class="lk lk-open">' + LOCK_SVG_OPEN + '</span></button>';
-  });
-  const panelLock = (sel, on)=>{
-    const el = $(sel); if (!el) return;
-    el.classList.toggle('locked', !on);
-    el.classList.toggle('unlocked', !!on);
-  };
-  panelLock('#limitBox', lockOpen('limit'));
-  panelLock('#bankItemsCard', lockOpen('bankItems'));
-  panelLock('#bankPlanCard', lockOpen('bankPlan'));
-  panelLock('#settleCard', lockOpen('settle'));
-  panelLock('#detailCard', lockOpen('cardDetail'));
-  panelLock('#bankDetailCard', lockOpen('bankDetail'));
-}
-/* 자물쇠를 누를 때 — 패널마다 독립 */
-function toggleLock(key){
-  if (key === 'cardDetail'){ setEditMode(!EDITMODE); return; }
-  if (key === 'bankDetail'){ setBankEditMode(!BEDITMODE); return; }
-  const on = !LOCKS[key];
-  LOCKS[key] = on;
-  if (!on){
-    /* 잠그면 열려 있던 입력창은 닫습니다 */
-    if (key === 'limit') limitEdit = null;
-    if (key === 'bankItems'){ scEdit = null; GRIP_S = null; }
-    if (key === 'bankPlan') planEdit = null;
-    if (key === 'settle') settleEdit = null;
+  const on = !!GLOCK;
+  const btn = $('#btnGlobalLock');
+  if (btn){
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? '전체 잠금 풀림 — 누르면 모든 패널을 잠급니다' : '전체 잠금 — 누르면 모든 패널의 편집을 엽니다');
+    btn.title = on
+      ? '전체 잠금 풀림 · 누르면 모든 탭·패널을 잠급니다'
+      : '전체 잠금 · 누르면 모든 탭·패널의 편집을 엽니다 (카드별 한도·내역·계좌내역·지출계획·정산)';
   }
-  renderAll();
-  const m = LOCK_META[key] || {name: '편집'};
-  toast(on ? m.tip : m.name + ' 편집을 잠갔습니다', on ? 4200 : 2200);
+  const panelLock = (sel, on2)=>{
+    const el = $(sel); if (!el) return;
+    el.classList.toggle('locked', !on2);
+    el.classList.toggle('unlocked', !!on2);
+  };
+  panelLock('#limitBox', on);
+  panelLock('#bankItemsCard', on);
+  panelLock('#bankPlanCard', on);
+  panelLock('#settleCard', on);
+  panelLock('#detailCard', on);
+  panelLock('#bankDetailCard', on);
 }
-/* 자물쇠 버튼 클릭 (한 곳에서 받아 어느 패널이든 같은 방식으로) */
+/* 잠금/풀림을 모든 탭·패널에 한꺼번에 적용합니다 */
+function applyGlobalLock(on, opts){
+  on = !!on;
+  const quiet = !!(opts && opts.quiet);
+  GLOCK = on;
+  Object.keys(LOCKS).forEach(k=>{ LOCKS[k] = on; });
+  /* 잠글 때는 열려 있던 인라인 편집·체크 선택을 깔끔히 정리합니다 */
+  SELROWS.clear(); BSEL.clear();
+  rowEdit = null; bRowEdit = null;
+  limitEdit = null; scEdit = null; GRIP_S = null; planEdit = null; settleEdit = null;
+  EDITMODE = on;
+  BEDITMODE = on && !bankYearMode();           /* 연도·전체 보기는 여러 달이라 달을 골라야 수정합니다 */
+  if (!on || !BEDITMODE) bankCancelGrip();
+  if (!on) cancelGripDrag();
+  clearPickSels();                             /* 항목 체크 선택(2번 요구)도 함께 비웁니다 */
+  document.body.classList.toggle('editmode', EDITMODE || BEDITMODE);
+  renderAll();
+  if (quiet) return;
+  if (on){
+    toast(bankYearMode()
+      ? '전체 잠금을 풀었습니다 — 현금 상세는 달을 골라 수정할 수 있습니다'
+      : '전체 잠금을 풀었습니다 — 모든 탭·패널에서 수정할 수 있습니다', 3400);
+  } else {
+    toast('전체 잠금 — 모든 패널이 조회 전용입니다', 2400);
+  }
+}
+function toggleGlobalLock(){ applyGlobalLock(!GLOCK); }
+if ($('#btnGlobalLock')) $('#btnGlobalLock').addEventListener('click', ev=>{
+  ev.preventDefault(); ev.stopPropagation();
+  toggleGlobalLock();
+});
+
+/* ============================================================
+   항목 체크 선택 (2026-12-17) — 전체 자물쇠를 푼(🔓) 상태에서만
+   여러 항목이 있는 패널(Top10 · 분류 · 계좌내역)의 각 줄에 체크박스가 붙고,
+   체크한 줄의 건수·금액 합계를 그 패널 제목 옆 칩에 바로 보여 줍니다.
+   잠그면 체크박스가 사라지고 선택도 초기화됩니다.
+   ============================================================ */
+const TOP10SEL = new Set();          /* Top10에서 체크한 거래 id */
+const CATSEL = new Set();            /* 분류 범례에서 체크한 분류 이름 */
+const SCROWSEL = new Set();          /* 계좌내역에서 체크한 항목 키 (계좌|항목) */
+const SCROW_SEP = '|';
+const scRowKey = (acc, item)=> String(acc) + SCROW_SEP + String(item);
+const scRowKeyParts = k=>{
+  const i = String(k).indexOf(SCROW_SEP);
+  return i < 0 ? ['', ''] : [String(k).slice(0, i), String(k).slice(i + 1)];
+};
+let CAT_LAST = [];                   /* 마지막으로 그린 분류 범례 (이름·금액·건수) */
+/* 전체 자물쇠를 잠글 때 — 세 패널의 체크 선택과 칩을 한 번에 비웁니다 */
+function clearPickSels(){
+  TOP10SEL.clear(); CATSEL.clear(); SCROWSEL.clear();
+  ['topPickSum', 'catPickSum', 'scRowSelSum'].forEach(id=>{
+    const el = document.getElementById(id);
+    if (el){ el.className = 'scsum hidden'; el.innerHTML = ''; }
+  });
+}
+const pickSign = v => (v > 0 ? '+' : (v < 0 ? '−' : '')) + fmt(Math.abs(v));
+/* 선택 합계 칩 하나를 그립니다 — `3건 선택 · 123,456원` + ✕ */
+function pickSumChip(box, n, head, body, clearAttr){
+  if (!box) return;
+  if (!n){ box.className = 'scsum hidden'; box.innerHTML = ''; return; }
+  box.className = 'scsum wrap';
+  box.innerHTML = '<span class="n">' + head + '</span>' + body +
+    '<button type="button" class="x" ' + clearAttr + '="1" title="선택 모두 해제" aria-label="선택 모두 해제">✕</button>';
+}
+/* 🏆 Top10 선택 합계 */
+function renderTopPickSum(){
+  const box = $('#topPickSum'); if (!box) return;
+  if (!GLOCK || !TOP10SEL.size){ box.className = 'scsum hidden'; box.innerHTML = ''; return; }
+  const rows = top10Rows().filter(r=> TOP10SEL.has(r.id));
+  const sum = rows.reduce((s, r)=> s + (+r.amount || 0), 0);
+  pickSumChip(box, rows.length, fmt(rows.length) + '건 선택',
+    '<b class="v">· ' + fmt(sum) + '원</b>', 'data-topselclear');
+}
+function toggleTopPick(id){
+  if (!GLOCK || !id) return;
+  if (TOP10SEL.has(id)) TOP10SEL.delete(id); else TOP10SEL.add(id);
+  Array.prototype.forEach.call(document.querySelectorAll('#topList [data-topid]'), li=>{
+    if (li.dataset.topid === id) li.classList.toggle('sel-on', TOP10SEL.has(id));
+  });
+  renderTopPickSum();
+}
+/* 분류 범례 선택 합계 */
+function renderCatPickSum(){
+  const box = $('#catPickSum'); if (!box) return;
+  const names = new Set((CAT_LAST || []).map(e=> e.name));
+  Array.from(CATSEL).forEach(n=>{ if (!names.has(n)) CATSEL.delete(n); });
+  if (!GLOCK || !CATSEL.size){ box.className = 'scsum hidden'; box.innerHTML = ''; return; }
+  let sum = 0, cnt = 0;
+  (CAT_LAST || []).forEach(e=>{ if (!CATSEL.has(e.name)) return; sum += e.amount; cnt += e.count; });
+  pickSumChip(box, CATSEL.size, '분류 ' + fmt(CATSEL.size) + '개',
+    '<b class="v">· ' + fmt(sum) + '원</b><span class="n">· ' + fmt(cnt) + '건</span>', 'data-catselclear');
+}
+function toggleCatPick(name){
+  if (!GLOCK || !name) return;
+  if (CATSEL.has(name)) CATSEL.delete(name); else CATSEL.add(name);
+  Array.prototype.forEach.call(document.querySelectorAll('#donutLegend .lg'), lg=>{
+    const cb = lg.querySelector('input[data-catck]');
+    if (cb) cb.checked = CATSEL.has(lg.dataset.cat);
+  });
+  renderCatPickSum();
+}
+/* 🏦 계좌내역 선택 합계 — 이월금·총합은 빼고 고른 항목의 실행·예산을 더합니다 */
+function renderScRowPickSum(){
+  const box = $('#scRowSelSum'); if (!box) return;
+  const hide = ()=>{ box.className = 'scsum hidden'; box.innerHTML = ''; };
+  if (!GLOCK || bankYearMode()){ SCROWSEL.clear(); hide(); return; }
+  if (!SCROWSEL.size){ hide(); return; }
+  const month = bankCurrentMonth();
+  const cache = {};
+  let n = 0, act = 0, bud = 0;
+  const dead = [];
+  SCROWSEL.forEach(k=>{
+    const parts = scRowKeyParts(k);
+    const acc = parts[0], item = parts[1];
+    if (!cache[acc]) cache[acc] = bankSumItemRows(month, acc);
+    const row = cache[acc].find(r=> r.item === item);
+    if (!row || isCarryName(row.item)){ dead.push(k); return; }
+    n++;
+    act += (+row.act || 0);
+    bud += row.bud ? (row.dir === 'in' ? +row.bud : -(+row.bud)) : 0;
+  });
+  dead.forEach(k=> SCROWSEL.delete(k));
+  if (!n){ hide(); return; }
+  pickSumChip(box, n, fmt(n) + '건 선택', '<b class="v">· 실행 ' + pickSign(act) + '원</b>' +
+    (bud ? '<span class="n">· 예산 ' + pickSign(bud) + '원</span>' : ''), 'data-scrowselclear');
+}
+function toggleScRowPick(key){
+  if (!GLOCK || !key) return;
+  if (SCROWSEL.has(key)) SCROWSEL.delete(key); else SCROWSEL.add(key);
+  if (SCSEL.size){ SCSEL.clear(); renderBankItems(); }
+  Array.prototype.forEach.call(document.querySelectorAll('#bankItems input[data-scrowsck]'), cb=>{
+    if (cb.dataset.scrowsck !== key) return;
+    const row = cb.closest('.scg-row');
+    if (row) row.classList.toggle('picked', SCROWSEL.has(key));
+  });
+  renderScRowPickSum();
+}
+/* 체크박스 토글 (Top10 · 분류 · 계좌내역) — 한 곳에서 받습니다 */
+document.addEventListener('change', ev=>{
+  const t = ev.target;
+  if (!t || !t.dataset) return;
+  if (t.dataset.topck != null){ toggleTopPick(t.dataset.topck); return; }
+  if (t.dataset.catck != null){ toggleCatPick(t.dataset.catck); return; }
+  if (t.dataset.scrowsck != null){ toggleScRowPick(t.dataset.scrowsck); return; }
+});
+/* 선택 해제 ✕ */
 document.addEventListener('click', ev=>{
-  const b = ev.target.closest && ev.target.closest('[data-locktoggle]');
+  const b = ev.target.closest && ev.target.closest('[data-topselclear],[data-catselclear],[data-scrowselclear]');
   if (!b) return;
   ev.preventDefault(); ev.stopPropagation();
-  toggleLock(b.dataset.locktoggle);
+  if (b.dataset.topselclear != null){
+    TOP10SEL.clear();
+    Array.prototype.forEach.call(document.querySelectorAll('#topList .top-row'), li=> li.classList.remove('sel-on'));
+    renderTopPickSum();
+  } else if (b.dataset.catselclear != null){
+    CATSEL.clear();
+    Array.prototype.forEach.call(document.querySelectorAll('#donutLegend input[data-catck]'), cb=>{ cb.checked = false; });
+    renderCatPickSum();
+  } else {
+    SCROWSEL.clear();
+    renderBankItems();
+  }
 }, true);
 
 /* ---------- 편집 모드: 행 하나의 이용일자·가맹점·금액 고치기 (2026-11-23) ----------
@@ -6497,17 +6698,9 @@ function saveRowEdit(){
 }
 
 function setEditMode(on){
-  EDITMODE = !!on;
-  SELROWS.clear();
-  rowEdit = null;
-  if (!EDITMODE) cancelGripDrag();
-  document.body.classList.toggle('editmode', EDITMODE || BEDITMODE);
-  renderAll();
-  if (EDITMODE){
-    toast(LOCK_META.cardDetail.tip, 4400);
-  } else {
-    toast('상세 내역을 잠갔습니다');
-  }
+  /* 편집 모드는 이제 전체 자물쇠 하나가 맡습니다 (2026-12-17) —
+     다른 곳(취소·Esc)에서 편집을 닫을 때도 전체 잠금 상태가 함께 맞춰집니다. */
+  applyGlobalLock(!!on);
 }
 /* 편집 액션 바(고른 건수·버튼 상태)를 한 곳에서 갱신 — 자물쇠는 renderLocks 가 맞춥니다 */
 function renderEditBar(totalVisible){
@@ -7459,8 +7652,20 @@ $('#limitGrid').addEventListener('click', ev=>{
       return;
     }
   }
+  /* ✎ — 한도 금액 고치기 (이때는 상세 내역으로 내려가지 않습니다) */
+  const ed = ev.target.closest('[data-limedit]');
+  if (ed){ ev.preventDefault(); ev.stopPropagation(); openLimitEditor(ed.dataset.limedit); return; }
+  if (ev.target.closest('.lim-form') || ev.target.closest('#limInput') || ev.target.id === 'limInput') return;  /* 편집 입력줄 안쪽 클릭 */
+  /* 타일 — 그 카드사만 걸러 상세 내역으로 이동 (2026-12-17) */
   const tile = ev.target.closest('[data-limcard]');
-  if (tile && lockOpen('limit')) openLimitEditor(tile.dataset.limcard);
+  if (tile) limitGoto(tile.dataset.limcard);
+});
+$('#limitGrid').addEventListener('keydown', ev=>{
+  if (ev.target.id === 'limInput' || ev.target.closest('.lim-form')) return;
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const tile = ev.target.closest('[data-limcard]'); if (!tile) return;
+  ev.preventDefault();
+  limitGoto(tile.dataset.limcard);
 });
 $('#limitGrid').addEventListener('input', ev=>{
   const t = ev.target;
@@ -7891,6 +8096,7 @@ $('#donut').addEventListener('click', ev=>{
   toggleCategory(s.dataset.cat);
 });
 $('#donutLegend').addEventListener('click', ev=>{
+  if (ev.target.closest('.pickck')) return;      /* 체크박스는 합계 선택만 — 필터를 바꾸지 않음 */
   const s = ev.target.closest('[data-cat]'); if(!s) return;
   toggleCategory(s.dataset.cat);
 });
@@ -13011,9 +13217,10 @@ function setView(v, quiet){
       F.monthUser = true;
     }
   }
-  /* 다른 탭으로 넘어갈 때는 그 탭의 편집 모드를 끝냅니다(엉뚱한 표가 편집 상태로 남지 않게) */
-  if (v !== 'card' && EDITMODE){ EDITMODE = false; SELROWS.clear(); rowEdit = null; }
-  if (v !== 'bank' && BEDITMODE){ BEDITMODE = false; BSEL.clear(); bRowEdit = null; bankCancelGrip(); }
+  /* 다른 탭으로 넘어갈 때는 그 탭의 편집 모드를 끝냅니다(엉뚱한 표가 편집 상태로 남지 않게).
+     전체 자물쇠를 푼 상태(2026-12-17)에서는 모든 탭이 편집 상태이므로 그대로 둡니다. */
+  if (v !== 'card' && EDITMODE && !GLOCK){ EDITMODE = false; SELROWS.clear(); rowEdit = null; }
+  if (v !== 'bank' && BEDITMODE && !GLOCK){ BEDITMODE = false; BSEL.clear(); bRowEdit = null; bankCancelGrip(); }
   if (v !== 'bank'){ scEdit = null; bRowEdit = null; planEdit = null; }
   document.body.classList.toggle('editmode', EDITMODE || BEDITMODE);
   renderJumpNav();
@@ -14043,6 +14250,7 @@ function planDraftGrab(){
 function toggleScSel(acc, item, field){
   const k = scKey(acc, item, field);
   if (SCSEL.has(k)) SCSEL.delete(k); else SCSEL.add(k);
+  if (SCROWSEL.size){ SCROWSEL.clear(); }   /* 항목 체크 선택과 섞이지 않게 (2026-12-17) */
   renderBankItems();
   renderScSelSum();
 }
@@ -14362,8 +14570,15 @@ function bankSumRowHtml(month, acc, row, wide, unlocked){
       : nameBtn('inm ' + (row.dir === 'in' ? 'in' : 'out'), esc(row.item + ' — 눌러서 이름 고치기'), esc(label)));
   const pin = isCarry;                                   /* 이월금은 맨 위 고정 — 핸들 없음 */
   const grip = (pin || !canEdit) ? '' : '<span class="scgrip" data-scgrip="1" title="끌어서 순서 바꾸기 (모바일은 손가락으로)" aria-label="순서 바꾸기">' + SCG_GRIP_SVG + '</span>';
-  return '<div class="scg-row' + (isMove ? ' mv' : (isTr ? ' mv tr' : '')) + '" data-item="' + esc(row.item) + '"' + (pin ? ' data-pin="1"' : '') + '>' +
-    '<span class="nmcell">' + grip + nameCell + '</span>' + budCell + actCell + '</div>';
+  /* 전체 자물쇠를 풀었을 때만 — 이월금(고정)을 뺀 일반 항목·계좌이동 항목 줄마다 체크박스 (2026-12-17) */
+  const ckKey = scRowKey(acc, row.item);
+  const picked = canEdit && !isCarry && SCROWSEL.has(ckKey);
+  const ck = (canEdit && !isCarry)
+    ? '<label class="pickck scgck" title="체크해서 고른 항목의 실행·예산 합계 보기"><input type="checkbox" data-scrowsck="' + esc(ckKey) + '"' +
+        (picked ? ' checked' : '') + ' aria-label="' + esc(label) + ' 선택"></label>'
+    : '';
+  return '<div class="scg-row' + (isMove ? ' mv' : (isTr ? ' mv tr' : '')) + (picked ? ' picked' : '') + '" data-item="' + esc(row.item) + '"' + (pin ? ' data-pin="1"' : '') + '>' +
+    '<span class="nmcell">' + ck + grip + nameCell + '</span>' + budCell + actCell + '</div>';
 }
 /* 계좌 표 맨 아래 총합 행 — 예산 합(우리은행)·실행 합을 수입·지출 합산 순합계로 (2026-11-24) */
 function bankSumTotalHtml(month, acc){
@@ -14554,6 +14769,7 @@ function renderBankItems(){
   const yMode = bankYearMode();
   const box = $('#bankItems'); if (!box) return;
   const hint = $('#bankItemsHint');
+  renderScRowPickSum();        /* 체크 선택 합계 칩 (2026-12-17) */
   if (!bankMonths().length){
     box.innerHTML = '<div class="empty" style="padding:26px 4px;grid-column:1/-1">현금 자료가 없습니다<br>📸 <b>캡처</b> 또는 <b>+ 직접 추가</b>로 시작하세요</div>';
     if (hint) hint.textContent = '';
@@ -15176,6 +15392,8 @@ function renderBankDetail(){
   }
   /* 연도 전체에서는 여러 달 거래를 모아 보여 주므로 수정 모드를 끝냅니다 — 달을 골라 수정 */
   if (yMode && BEDITMODE){ BEDITMODE = false; BSEL.clear(); bRowEdit = null; document.body.classList.toggle('editmode', EDITMODE || BEDITMODE); }
+  /* 연도·전체에서 달로 돌아오면 — 전체 자물쇠가 풀려 있는 동안은 편집 상태를 되살립니다 (2026-12-17) */
+  else if (!yMode && GLOCK && !BEDITMODE){ BEDITMODE = true; document.body.classList.add('editmode'); }
   const c2 = $('#bankAccChips2'), c3 = $('#bankDirChips'), c5 = $('#bankCatChips');
   if (c2) c2.innerHTML = bankAccChipsHtml();
   if (c3) c3.innerHTML = bankDirChipsHtml();
@@ -16426,17 +16644,7 @@ $('#btnBankSelCancel').addEventListener('click', ()=> setBankEditMode(false));
 
 function setBankEditMode(on){
   if (on && bankYearMode()){ toast('연도 전체·전체 보기에서는 수정할 수 없습니다 — 달을 골라 주세요'); return; }
-  BEDITMODE = !!on;
-  BSEL.clear();
-  bRowEdit = null;
-  if (!BEDITMODE) bankCancelGrip();
-  document.body.classList.toggle('editmode', EDITMODE || BEDITMODE);
-  renderAll();
-  if (BEDITMODE){
-    toast(LOCK_META.bankDetail.tip, 4000);
-  } else {
-    toast('현금 상세 내역을 잠갔습니다');
-  }
+  applyGlobalLock(!!on);
 }
 function setBankSel(id, on){
   if (!BEDITMODE || !id) return;
