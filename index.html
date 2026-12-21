@@ -384,6 +384,19 @@ button.lim-item:active{transform:scale(.99)}
 .lim-item .calc-hint{font-size:11px;color:var(--muted);font-weight:650;line-height:1.3;min-height:0}
 .lim-item .calc-hint.bad{color:var(--danger);font-weight:700}
 .lim-item .calc-hint:empty{display:none}
+/* 한도 편집줄 — 어느 달 한도인지 표시 (2026-12-21) */
+.lim-item .top .ed-month{margin-left:auto;flex:none;font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;letter-spacing:-.01em}
+.ccfg-month{margin:-4px 0 9px;font-size:11.5px;line-height:1.5;color:var(--muted);font-weight:600}
+.ccfg-month b{color:#1d4ed8;font-weight:800}
+/* 설정 → 카드별 기본 한도 탭 (2026-12-21) */
+.ldf-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ldf-row{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe;padding:8px 10px;min-width:0}
+.ldf-row .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.ldf-row .nm{flex:none;min-width:0;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ldf-row input{flex:1;min-width:0;width:100%;margin-left:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;background:#fff;color:var(--ink)}
+.ldf-row input:focus{outline:none;border-color:#b9cdf7;box-shadow:0 0 0 3px var(--accent-soft)}
+.ldf-row .u{flex:none;font-size:11px;color:var(--muted);font-weight:600}
+.ldf-note{margin:10px 2px 0;font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.5}
 
 /* ---------- 사용액 분석 피드백 ---------- */
 .fb-box{display:flex;flex-direction:column;gap:5px;border-top:1px dashed var(--line);padding-top:9px;margin-top:1px}
@@ -3359,6 +3372,7 @@ body[data-view="card"] .run-duo,body[data-view="bank"] .run-duo,body[data-view="
       <button data-tab="sync">동기화</button>
       <button data-tab="lock">화면 잠금</button>
       <button data-tab="screen">화면 크기</button>
+      <button data-tab="limitdef">카드별 기본 한도</button>
       <button data-tab="data">데이터</button>
     </div>
     <div class="modal-body" id="modalBody"></div>
@@ -3822,24 +3836,66 @@ function loadState(){
 
 /* ---------- 카드별 월 한도 (localStorage 전용 — 동기화 토큰은 읽기 전용) ---------- */
 const LIMIT_KEY = LS_KEY + '.limits';
-/* 사용자가 아직 바꾸지 않았을 때의 기본 한도 (현대 0 = 미설정, 직접 입력 가능) */
-const LIMIT_DEFAULTS = {'삼성카드': 2000000, 'KB국민카드': 400000, '우리카드': 300000, '현대카드': 0};
-/* 사용자가 정한 값만 담습니다. 숫자(0 포함) = 설정한 한도(원), null = 지운 상태(미설정).
+/* 사용자가 아직 바꾸지 않았을 때의 카드별 기본 한도 — 새 달에 쓰입니다 (현대 0 = 미설정) */
+const LIMIT_DEFAULTS = {'삼성카드': 1680000, '우리카드': 300000, 'KB국민카드': 400000, '현대카드': 0};
+/* 예전(전역) 한도 — 업데이트 전에 쓰던 값. LIMIT_LEGACY_THROUGH 까지의 달에서만 씁니다.
+   사용자가 정한 값만 담습니다. 숫자(0 포함) = 설정한 한도(원), null = 지운 상태(미설정).
    0은 '미설정'이 아니라 '0원 한도'입니다 — 쓰는 만큼 남은 한도가 음수로 표시됩니다. */
-let LIMITS = {};        // { '삼성카드': 1500000, '현대카드': 0 } — 0은 0원 한도(설정됨)
+let LIMITS = {};        // { '삼성카드': 1680000, '현대카드': 0 } — 0은 0원 한도(설정됨)
 /* 한도를 '=100+70' 처럼 수식으로 넣었을 때의 원문 — 다시 열면 결과(175만원)가 아니라 수식이 보입니다 (2026-11-25) */
 const LIMITF_KEY = LS_KEY + '.limitformula';
-let LIMIT_FORMULA = {};   // { '삼성카드': '=100+70' }
+let LIMIT_FORMULA = {};   // { '삼성카드': '=150+18' }
+/* 월별로 따로 정한 한도 — 그 달에서 고친 카드만 담습니다 (2026-12-21) */
+const LIMITS_M_KEY = LS_KEY + '.limitsmonthly';
+const LIMITFM_KEY = LS_KEY + '.limitformulamt';
+const LIMITDEF_KEY = LS_KEY + '.limitdefaults';
+const LIMITLEG_KEY = LS_KEY + '.limitlegacy';
+let LIMITS_M = {};        // { '2026-12': { '삼성카드': 2000000, '현대카드': null } }
+let LIMITF_M = {};        // { '2026-12': { '삼성카드': '=150+18' } }
+let LIMIT_DEF = {};       // 사용자가 바꾼 카드별 기본 한도 — 없는 카드는 LIMIT_DEFAULTS
+let LIMIT_LEGACY_THROUGH = '';   // 예전 전역 한도(LIMITS·LIMIT_FORMULA)가 쓰이는 마지막 달 (YYYY-MM)
 let limitEdit = null;   // 지금 금액을 입력 중인 카드
-function limitOwn(c){ return Object.prototype.hasOwnProperty.call(LIMITS, c); }
-/* 한도가 '설정된' 카드인가 — 0원도 설정된 한도입니다. 지운 카드(null)와 기본값 0만 미설정. */
-function limitIsSet(c){
-  if (limitOwn(c)) return LIMITS[c] !== null && LIMITS[c] !== undefined;
-  return (+LIMIT_DEFAULTS[c] || 0) > 0;
+const limitHas = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+/* 지금 보고 있는 달 — 한도 패널·✎·💳 카드 설정이 함께 쓰는 달 (연도·전체면 내역이 있는 가장 최근 달) */
+function limitActiveMonth(){
+  const ms = monthsIn(S.rows);
+  const m = isMonthSel(F.month) ? F.month : anchorMonthIn(F.month, ms);
+  return m || '';
 }
-function limitOf(c){
-  if (limitOwn(c)) return Math.max(0, Math.round(+LIMITS[c] || 0));
+function limitIsLegacyMonth(m){ return !!(m && LIMIT_LEGACY_THROUGH && m <= LIMIT_LEGACY_THROUGH); }
+function limitDefaultOf(c){
+  if (limitHas(LIMIT_DEF, c)) return Math.max(0, Math.round(+LIMIT_DEF[c] || 0));
   return Math.max(0, Math.round(+LIMIT_DEFAULTS[c] || 0));
+}
+/* 업데이트 전 앱이 '한도를 정하지 않은 카드'에 쓰던 예전 기본값 — 예전 달(<= LIMIT_LEGACY_THROUGH)을 그대로 두기 위해 고정.
+   그 뒤 새 달은 사용자가 ⚙ 설정에서 바꾸는 카드별 기본 한도(LIMIT_DEFAULTS·LIMIT_DEF)를 씁니다 (2026-12-21) */
+const LIMIT_DEFAULTS_PRE = {'삼성카드': 2000000, 'KB국민카드': 400000, '우리카드': 300000, '현대카드': 0};
+/* 그 달·그 카드의 한도가 어디서 오는지: month(그 달에서 고침) · legacy(예전 전역) · legacydef(예전 기본값) · default(카드별 기본) */
+function limitEntryOf(c, m){
+  if (m === undefined) m = limitActiveMonth();
+  const mm = m ? LIMITS_M[m] : null;
+  if (mm && limitHas(mm, c)) return {src:'month', has:true, v:mm[c]};
+  if (limitIsLegacyMonth(m)){
+    if (limitHas(LIMITS, c)) return {src:'legacy', has:true, v:LIMITS[c]};
+    return {src:'legacydef', has:false, v:Math.max(0, Math.round(+LIMIT_DEFAULTS_PRE[c] || 0))};
+  }
+  return {src:'default', has:false, v:limitDefaultOf(c)};
+}
+function limitMonthOwn(c, m){
+  if (m === undefined) m = limitActiveMonth();
+  const mm = m ? LIMITS_M[m] : null;
+  return !!(mm && limitHas(mm, c));
+}
+/* 한도가 '설정된' 카드인가 — 0원도 설정된 한도입니다. 지운 카드(null)와 기본값 0만 미설정. */
+function limitIsSet(c, m){
+  const e = limitEntryOf(c, m);
+  if (e.has) return e.v !== null && e.v !== undefined;
+  return e.v > 0;
+}
+function limitOf(c, m){
+  const e = limitEntryOf(c, m);
+  if (e.has) return Math.max(0, Math.round(+e.v || 0));
+  return e.v;
 }
 function loadLimits(){
   LIMITS = {};
@@ -3860,6 +3916,10 @@ function saveLimits(){
   try {
     localStorage.setItem(LIMIT_KEY, JSON.stringify(LIMITS));
     localStorage.setItem(LIMITF_KEY, JSON.stringify(LIMIT_FORMULA));
+    localStorage.setItem(LIMITS_M_KEY, JSON.stringify(LIMITS_M));
+    localStorage.setItem(LIMITFM_KEY, JSON.stringify(LIMITF_M));
+    localStorage.setItem(LIMITDEF_KEY, JSON.stringify(LIMIT_DEF));
+    localStorage.setItem(LIMITLEG_KEY, LIMIT_LEGACY_THROUGH || '');
     return true;
   } catch(e){ toast('한도를 저장하지 못했습니다 (브라우저 저장 공간)'); return false; }
 }
@@ -3879,7 +3939,142 @@ function loadLimitFormula(){
 function setLimitFormula(c, fm){
   if (fm) LIMIT_FORMULA[c] = fm; else delete LIMIT_FORMULA[c];
 }
-function limitFormulaOf(c){ return (LIMIT_FORMULA[c] && String(LIMIT_FORMULA[c])) || ''; }
+/* ---------- 월별 한도·기본 한도 저장값 정리 (2026-12-21) ---------- */
+function limitNumMapNorm(src){      /* { 카드: 한도원 | null } */
+  const out = {};
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+  Object.keys(src).forEach(c=>{
+    const raw = src[c];
+    if (raw === null || raw === undefined || raw === ''){ out[c] = null; return; }
+    const v = Math.round(+raw);
+    if (Number.isFinite(v) && v >= 0) out[c] = v;
+  });
+  return out;
+}
+function limitMonthsNorm(src){      /* { 'YYYY-MM': { 카드: 한도원 | null } } */
+  const out = {};
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+  Object.keys(src).forEach(m=>{
+    if (!isMonthSel(m)) return;
+    const nm = limitNumMapNorm(src[m]);
+    if (Object.keys(nm).length) out[m] = nm;
+  });
+  return out;
+}
+function limitFormulaMonthsNorm(src){
+  const out = {};
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+  Object.keys(src).forEach(m=>{
+    if (!isMonthSel(m)) return;
+    const o = src[m]; if (!o || typeof o !== 'object' || Array.isArray(o)) return;
+    const nm = {};
+    Object.keys(o).forEach(c=>{
+      const v = String(o[c] == null ? '' : o[c]).trim();
+      if (isFormulaText(v)) nm[c] = formulaText(v);
+    });
+    if (Object.keys(nm).length) out[m] = nm;
+  });
+  return out;
+}
+function limitDefNorm(src){         /* { 카드: 기본 한도원 } */
+  const out = {};
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+  Object.keys(src).forEach(c=>{
+    const v = Math.round(+src[c]);
+    if (Number.isFinite(v) && v >= 0) out[c] = Math.min(99999999, v);
+  });
+  return out;
+}
+/* 지금 카드들의 카드별 기본 한도 (settings.json 에 올릴 모양) */
+function limitDefaultsObj(){
+  const out = {};
+  limitCards().concat(Object.keys(LIMIT_DEF)).forEach(c=>{
+    if (!c || limitHas(out, c)) return;
+    if (limitHas(LIMIT_DEF, c) || limitHas(LIMIT_DEFAULTS, c)) out[c] = limitDefaultOf(c);
+  });
+  return out;
+}
+function loadLimitMonthly(){
+  LIMITS_M = {}; LIMITF_M = {}; LIMIT_DEF = {}; LIMIT_LEGACY_THROUGH = '';
+  try { LIMITS_M = limitMonthsNorm(JSON.parse(localStorage.getItem(LIMITS_M_KEY) || '{}')); } catch(e){ LIMITS_M = {}; }
+  try { LIMITF_M = limitFormulaMonthsNorm(JSON.parse(localStorage.getItem(LIMITFM_KEY) || '{}')); } catch(e){ LIMITF_M = {}; }
+  try { LIMIT_DEF = limitDefNorm(JSON.parse(localStorage.getItem(LIMITDEF_KEY) || '{}')); } catch(e){ LIMIT_DEF = {}; }
+  try {
+    const th = String(localStorage.getItem(LIMITLEG_KEY) || '').trim();
+    if (isMonthSel(th)) LIMIT_LEGACY_THROUGH = th;
+  } catch(e){ LIMIT_LEGACY_THROUGH = ''; }
+}
+/* 업데이트 첫 실행 — 예전 전역 한도(LIMITS)가 있으면 '이번 달'까지 그 값을 그대로 쓰도록 표시해 둡니다.
+   (그 뒤 새 달은 카드별 기본 한도 LIMIT_DEFAULTS 를 씁니다) */
+function migrateLimitsMonthly(){
+  if (LIMIT_LEGACY_THROUGH) return false;
+  const hasLegacy = Object.keys(LIMITS).length > 0 || Object.keys(LIMIT_FORMULA).length > 0;
+  if (!hasLegacy) return false;
+  LIMIT_LEGACY_THROUGH = AUTO_MONTH;
+  saveLimits();
+  return true;
+}
+/* 그 달 · 그 카드에 따로 정한 한도를 저장합니다 — 다른 달에는 아무 영향이 없습니다 */
+function setMonthLimit(c, v, fm, m){
+  if (m === undefined) m = limitActiveMonth();
+  if (!m) return false;
+  if (!LIMITS_M[m] || typeof LIMITS_M[m] !== 'object') LIMITS_M[m] = {};
+  LIMITS_M[m][c] = v;
+  if (!LIMITF_M[m] || typeof LIMITF_M[m] !== 'object') LIMITF_M[m] = {};
+  if (fm) LIMITF_M[m][c] = fm; else delete LIMITF_M[m][c];
+  if (!Object.keys(LIMITF_M[m]).length) delete LIMITF_M[m];
+  saveLimits();
+  return true;
+}
+/* 그 달에 따로 정한 한도를 지워 그 달의 기본 값(예전 전역 한도 또는 카드별 기본 한도)으로 되돌립니다 */
+function clearMonthLimit(c, m){
+  if (m === undefined) m = limitActiveMonth();
+  if (!m) return false;
+  if (LIMITS_M[m] && limitHas(LIMITS_M[m], c)) delete LIMITS_M[m][c];
+  if (LIMITS_M[m] && !Object.keys(LIMITS_M[m]).length) delete LIMITS_M[m];
+  if (LIMITF_M[m] && limitHas(LIMITF_M[m], c)) delete LIMITF_M[m][c];
+  if (LIMITF_M[m] && !Object.keys(LIMITF_M[m]).length) delete LIMITF_M[m];
+  saveLimits();
+  return true;
+}
+function limitClearMsg(card, m){
+  const mon = monthLabel(m) || '이 달';
+  if (!limitIsSet(card, m)) return shortCard(card) + ' ' + mon + '에 따로 정한 한도를 지웠습니다 — 한도 미설정';
+  const e = limitEntryOf(card, m); const v = limitOf(card, m);
+  return shortCard(card) + ' ' + mon + '에 따로 정한 한도를 지웠습니다 — ' + (v ? won(v) + ' 한도' : '0원 한도') +
+    (e.src === 'default' ? ' (기본 한도)' : '') + '로 돌아갑니다';
+}
+function limitFormulaOf(c, m){
+  if (m === undefined) m = limitActiveMonth();
+  const fm = m ? LIMITF_M[m] : null;
+  if (fm && limitHas(fm, c)) return String(fm[c] || '');
+  if (limitIsLegacyMonth(m) && !limitMonthOwn(c, m)) return (LIMIT_FORMULA[c] && String(LIMIT_FORMULA[c])) || '';
+  return '';
+}
+/* 카드 이름을 바꾸면 월별 한도·기본 한도에도 같은 이름으로 옮깁니다 (2026-12-21) */
+function limitRenameCardMaps(oldName, newName){
+  if (!newName || oldName === newName) return;
+  [LIMITS_M, LIMITF_M].forEach(map=>{
+    Object.keys(map).forEach(m=>{
+      const o = map[m]; if (!o || !limitHas(o, oldName)) return;
+      o[newName] = o[oldName]; delete o[oldName];
+    });
+  });
+  if (limitHas(LIMIT_DEF, oldName)){ LIMIT_DEF[newName] = LIMIT_DEF[oldName]; delete LIMIT_DEF[oldName]; }
+  saveLimits();
+}
+/* 카드를 지우면 월별 한도·기본 한도에서도 뺍니다 */
+function limitDeleteCardMaps(name){
+  [LIMITS_M, LIMITF_M].forEach(map=>{
+    Object.keys(map).forEach(m=>{
+      const o = map[m]; if (!o) return;
+      if (limitHas(o, name)) delete o[name];
+      if (!Object.keys(o).length) delete map[m];
+    });
+  });
+  if (limitHas(LIMIT_DEF, name)) delete LIMIT_DEF[name];
+  saveLimits();
+}
 const parseLimit = s => {
   /* 입력은 '만원' 단위(예: 200 = 200만원). 소수점도 받아 원 단위로 바꿔 저장합니다. */
   const t = String(s==null?'':s).replace(/[^0-9.]/g, '');
@@ -4521,7 +4716,7 @@ function resetPanelFilters(){
    ============================================================ */
 function limitCards(){
   const known = new Set(CARD_PREF);
-  availableCards().concat(cardsIn(S.rows)).concat(Object.keys(LIMITS)).forEach(c=>{ if (c) known.add(c); });
+  availableCards().concat(cardsIn(S.rows)).concat(Object.keys(LIMITS)).concat(Object.keys(LIMIT_DEF)).forEach(c=>{ if (c) known.add(c); });
   return sortCards(Array.from(known).filter(c=> !isCardHidden(c)));
 }
 function limitContext(){
@@ -4533,7 +4728,7 @@ function limitContext(){
   return {month:m, spent, latest: !isMonthSel(F.month)};
 }
 function limitTileHtml(c, ctx, unlocked){
-  const lim = limitOf(c);
+  const lim = limitOf(c, ctx.month);
   const used = ctx.spent.get(c) || 0;
   const als = CARD_ALIAS[c] ? '<span class="als"> - ' + esc(CARD_ALIAS[c]) + '</span>' : '';
   const nm = '<span class="dot" style="background:'+cardColor(c)+'"></span>' +
@@ -4544,7 +4739,7 @@ function limitTileHtml(c, ctx, unlocked){
   const tag = 'div';
   const tap = ' data-limcard="'+esc(c)+'" role="button" tabindex="0"';
   const ed = unlocked ? '<button type="button" class="lim-edit" data-limedit="'+esc(c)+'" title="'+esc(shortCard(c))+' 월 한도 고치기" aria-label="'+esc(shortCard(c))+' 월 한도 고치기">✎</button>' : '';
-  if (!limitIsSet(c)){
+  if (!limitIsSet(c, ctx.month)){
     /* 한도를 아직 안 정한 카드도 혜택 실적 분산(전월/당월)은 같은 자리에 보여 줍니다 (2026-11-27 · 12-04) */
     const bs0 = benefitSplit(c, ctx.month);
     const upHtml = bs0 ? benefitSplitHtml(bs0) : '';
@@ -4562,26 +4757,30 @@ function limitTileHtml(c, ctx, unlocked){
   /* 혜택(실적) 1일~말일 기준 카드 — 13일 경계로 나눈 전월/당월 사용액을 한도 아래 줄에 (2026-11-27 · 12-04) */
   const bs = benefitSplit(c, ctx.month);
   const bpHtml = bs ? benefitSplitHtml(bs) : '';
-  return '<'+tag+' class="lim-item'+(over ? ' over' : (near ? ' near' : ''))+(unlocked ? ' unlocked' : '')+'"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 내역 보기 · ✎로 한도 수정' : ' 내역 보기 (한도는 위 자물쇠를 열고 ✎)')+(limitFormulaOf(c) ? ' · ' + esc(limitFormulaOf(c)) : '')+'">'+
+  return '<'+tag+' class="lim-item'+(over ? ' over' : (near ? ' near' : ''))+(unlocked ? ' unlocked' : '')+'"'+tap+' title="'+esc(shortCard(c))+(unlocked ? ' 내역 보기 · ✎로 한도 수정' : ' 내역 보기 (한도는 위 자물쇠를 열고 ✎)')+(limitFormulaOf(c, ctx.month) ? ' · ' + esc(limitFormulaOf(c, ctx.month)) : '')+'">'+
     '<span class="top">'+nm+ed+'</span>'+
     '<span class="rem">'+(over ? '−' : '')+fmt(Math.abs(rem))+'<small>원 '+(over ? '초과' : '남음')+'</small></span>'+
     '<span class="bar"><i style="width:'+p+'%"></i></span>'+
     '<span class="meta"><span class="mt">한도 '+(lim ? shortKrw(lim) : '0원')+'</span>'+bpHtml+'</span>'+
     '</'+tag+'>';
 }
-function limitEditorHtml(c){
-  const lim = limitOf(c);
-  const set = limitIsSet(c);
-  const fm = limitFormulaOf(c);
+function limitEditorHtml(c, m){
+  if (m === undefined) m = limitActiveMonth();
+  const lim = limitOf(c, m);
+  const set = limitIsSet(c, m);
+  const fm = limitFormulaOf(c, m);
+  const own = limitMonthOwn(c, m);
+  const mon = monthLabel(m) || '이 달';
   const shown = fm || (set ? (lim ? limitManText(lim) : '0') : '');   /* 수식 이력이 있으면 그 수식, 0원 한도도 '0'으로 보이게 */
   return '<div class="lim-item editing">'+
-    '<span class="top"><span class="dot" style="background:'+cardColor(c)+'"></span>'+esc(shortCard(c))+'</span>'+
+    '<span class="top"><span class="dot" style="background:'+cardColor(c)+'"></span>'+esc(shortCard(c))+
+      '<span class="ed-month">'+esc(mon)+' 한도 · 이 달에만 적용</span></span>'+
     '<div class="lim-form">'+
-      '<input id="limInput" type="text" inputmode="text" autocomplete="off" value="'+esc(amtPrefillText(shown))+'" placeholder="예: 200 (=100+70)" aria-label="'+esc(shortCard(c))+' 월 한도 (만원)" title="만원 단위로 입력합니다 (200 = 200만원, =100+70 도 계산, 0 = 0원 한도)">'+
+      '<input id="limInput" type="text" inputmode="text" autocomplete="off" value="'+esc(amtPrefillText(shown))+'" placeholder="예: 200 (=100+70)" aria-label="'+esc(shortCard(c))+' '+esc(mon)+' 월 한도 (만원)" title="'+esc(mon)+' 한도만 바꿉니다 — 만원 단위로 입력합니다 (200 = 200만원, =100+70 도 계산, 0 = 0원 한도, 비우면 기본 한도로)">'+
       '<span class="won">만원</span>'+
       '<button class="btn primary sm" data-limact="save">저장</button>'+
       '<button class="btn ghost sm" data-limact="cancel">취소</button>'+
-      (set ? '<button class="lim-x" data-limact="clear">지우기</button>' : '')+
+      (own ? '<button class="lim-x" data-limact="clear">지우기</button>' : '')+
     '</div>'+
     '<span class="calc-hint lim-hint" id="calcHint">' + esc(fm ? fm + ' = ' + (lim ? limitManText(lim) : '0') + '만원' : '') + '</span>'+
     '</div>';
@@ -4595,9 +4794,9 @@ function renderLimits(){
   const ctx = limitContext();
   const hint = $('#limitHint');
   if (hint) hint.textContent = ctx.month
-    ? ((isYearSel(F.month) ? F.month + '년 · ' : (ctx.latest ? '최근 ' : '')) + monthLabel(ctx.month).replace(/^\d{4}년 /, '') + ' 사용액 기준')
+    ? ((isYearSel(F.month) ? F.month + '년 · ' : (ctx.latest ? '최근 ' : '')) + monthLabel(ctx.month).replace(/^\d{4}년 /, '') + ' 사용액·한도 기준')
     : '';
-  grid.innerHTML = cards.map(c=> limitEdit === c ? limitEditorHtml(c) : limitTileHtml(c, ctx, unlocked)).join('');
+  grid.innerHTML = cards.map(c=> limitEdit === c ? limitEditorHtml(c, ctx.month) : limitTileHtml(c, ctx, unlocked)).join('');
   renderFeedback(ctx);
 }
 /* 카드별 한도 타일을 누르면 — 아래 상세 내역으로 내려가 그 카드사 내역만 보이게 (2026-12-17).
@@ -4791,7 +4990,7 @@ function cardCfgRowHtml(c, i, n){
     '</div>' +
     '<div class="ccfg-fields">' +
       '<label class="ccfg-f wide"><span class="lb">별칭</span><input type="text" data-ccfg="alias" value="' + esc(CARD_ALIAS[c] || '') + '" maxlength="10" placeholder="예: 마일리지" title="카드별 한도 패널에 ‘카드명 - 별칭’으로 표시됩니다"><span class="u"></span></label>' +
-      '<label class="ccfg-f"><span class="lb">한도</span><input type="text" inputmode="numeric" data-ccfg="limit" value="' + (limSet && lim ? fmt(lim) : '') + '" placeholder="미설정" title="월 한도(월, 원) — 비우면 미설정, 0이면 0원 한도"><span class="u">원</span></label>' +
+      '<label class="ccfg-f"><span class="lb">한도</span><input type="text" inputmode="numeric" data-ccfg="limit" value="' + (limSet && lim ? fmt(lim) : '') + '" placeholder="미설정" title="지금 보고 있는 달의 한도(원)만 바꿉니다 — 비우면 그 달 기본 한도로, 0이면 0원 한도"><span class="u">원</span></label>' +
       '<label class="ccfg-f"><span class="lb">혜택금액</span><input type="text" inputmode="numeric" data-ccfg="benefit" value="' + (b && b.amt ? fmt(b.amt) : '') + '" placeholder="미설정" title="혜택(실적) 기준 금액 — 원 단위, 비우면 미설정"><span class="u">원</span></label>' +
       '<label class="ccfg-f sel"><span class="lb">기준</span><select data-ccfg="basis">' +
         '<option value="billing"' + (basis !== 'calendar' ? ' selected' : '') + '>결제금액 기준</option>' +
@@ -4827,7 +5026,9 @@ function cardCfgRefreshRow(card){
 function renderCardCfg(){
   const body = $('#cardCfgBody'); if (!body) return;
   const list = CARD_PREF.slice();
-  body.innerHTML = '<p class="sec-desc">카드 이름·색·순서와 월 한도, 혜택(실적) 금액을 정합니다. 바꾼 내용은 settings.json 으로 다른 기기와 자동으로 맞춰집니다.</p>' +
+  const lm = limitActiveMonth();
+  body.innerHTML = '<p class="sec-desc">카드 이름·색·순서와 월 한도, 혜택(실적) 금액을 정합니다. 바꾼 값은 settings.json 으로 다른 기기와 자동으로 맞춰집니다.</p>' +
+    '<p class="ccfg-month">한도는 지금 보고 있는 <b>' + esc(monthLabel(lm) || '이 달') + '</b>에만 적용됩니다 — 다른 달은 그 달로 옮겨 고치고, 새 달의 기본 한도는 ⚙ 설정 → 카드별 기본 한도에서 정합니다.</p>' +
     (list.length
       ? '<div class="ccfg-list">' + list.map((c, i)=> cardCfgRowHtml(c, i, list.length)).join('') + '</div>'
       : '<div class="ccfg-empty">카드가 없습니다 — [＋ 카드 추가]로 넣어 주세요.</div>');
@@ -4855,6 +5056,7 @@ function renameCard(oldName, newName){
   S.rows.forEach(r=>{ if (r.card === oldName){ r.card = newName; n++; if (months.indexOf(r.month) < 0) months.push(r.month); } });
   if (cardHas(LIMITS, oldName)){ LIMITS[newName] = LIMITS[oldName]; delete LIMITS[oldName]; saveLimits(); }
   if (cardHas(LIMIT_FORMULA, oldName)){ LIMIT_FORMULA[newName] = LIMIT_FORMULA[oldName]; delete LIMIT_FORMULA[oldName]; saveLimits(); }
+  limitRenameCardMaps(oldName, newName);   /* 월별 한도·기본 한도도 같은 이름으로 (2026-12-21) */
   if (CARD_BEN[oldName]){ CARD_BEN[newName] = CARD_BEN[oldName]; delete CARD_BEN[oldName]; }
   /* 색은 그대로 이어지게 — 지정한 색이 없으면 원래 카드사 색을 새 이름에 복사 */
   CARD_COLOR_OVR[newName] = CARD_COLOR_OVR[oldName] || CARD_COLORS[oldName] || cardColor(oldName);
@@ -4901,6 +5103,7 @@ function deleteCardCfg(name){
     if (i >= 0) CARD_PREF.splice(i, 1);
     if (cardHas(LIMITS, name)){ delete LIMITS[name]; saveLimits(); }
     if (cardHas(LIMIT_FORMULA, name)){ delete LIMIT_FORMULA[name]; saveLimits(); }
+    limitDeleteCardMaps(name);   /* 월별 한도·기본 한도에서도 빼기 (2026-12-21) */
     delete CARD_BEN[name]; delete CARD_COLOR_OVR[name]; delete CARD_ALIAS[name];
     CARD_HIDDEN[name] = 1;                      /* 지출 내역이 남아 있어도 패널·목록·차트에 다시 나오지 않게 */
     if (Array.isArray(F.cards)) F.cards = F.cards.filter(c=> c !== name);   /* 상세 필터에서도 즉시 빼기 */
@@ -4945,7 +5148,7 @@ function fbData(ctx){
   if (!ctx || !ctx.month) return null;
   const cards = limitCards().map(c=>{
     const st = cardStats(c, ctx.month);
-    const lim = limitOf(c), hasLim = limitIsSet(c);
+    const lim = limitOf(c, ctx.month), hasLim = limitIsSet(c, ctx.month);
     return {card:c, name:shortCard(c), used:st.total, count:st.count, cats:st.cats, mers:st.mers,
             lim, hasLim, rem: hasLim ? lim - st.total : null,
             ratio: (hasLim && lim > 0) ? st.total / lim : (hasLim && st.total > 0 ? 1 : 0)};
@@ -5293,8 +5496,8 @@ function renderKpis(rows, sum){
 
   /* 전체 남은 한도 — 한도가 설정된 카드들의 (한도 합 − 사용액 합) + 사용률 진행바 */
   const lctx = limitContext();
-  const limited = limitCards().filter(c=> limitIsSet(c));   /* 0원 한도도 설정된 한도로 합산 */
-  const limSum = limited.reduce((a,c)=> a + limitOf(c), 0);
+  const limited = limitCards().filter(c=> limitIsSet(c, lctx.month));   /* 0원 한도도 설정된 한도로 합산 */
+  const limSum = limited.reduce((a,c)=> a + limitOf(c, lctx.month), 0);
   const usedSum = limited.reduce((a,c)=> a + (lctx.spent.get(c) || 0), 0);
   const remLim = limited.length ? limSum - usedSum : null;
   const limOver = remLim != null && remLim < 0;
@@ -7688,10 +7891,11 @@ $('#limitGrid').addEventListener('click', ev=>{
     const card = limitEdit; if (!card) return;
     const a = act.dataset.limact;
     if (a === 'cancel'){ limitEdit = null; renderLimits(); return; }
+    const mm = limitActiveMonth();
     if (a === 'clear'){
-      LIMITS[card] = null; setLimitFormula(card, ''); saveLimits(); limitEdit = null; renderAll();   /* null = 미설정 */
-      markSettingsDirty(shortCard(card) + ' 한도');
-      toast(shortCard(card) + ' 월 한도를 지웠습니다');
+      clearMonthLimit(card, mm); limitEdit = null; renderAll();
+      markSettingsDirty(shortCard(card) + ' ' + monthLabel(mm) + ' 한도');
+      toast(limitClearMsg(card, mm));
       return;
     }
     if (a === 'save'){
@@ -7706,11 +7910,16 @@ $('#limitGrid').addEventListener('click', ev=>{
       } else {
         v = parseLimit(raw);   /* null = 빈 입력 */
       }
-      LIMITS[card] = v; setLimitFormula(card, v === null ? '' : fm); saveLimits(); limitEdit = null; renderAll();
-      markSettingsDirty(shortCard(card) + ' 한도');
-      toast(v === null ? shortCard(card) + ' 월 한도를 지웠습니다'
-        : (v ? shortCard(card) + ' 월 한도 ' + won(v) + (fm ? ' · ' + fm : '')
-             : shortCard(card) + ' 월 한도를 0원으로 설정 — 쓰는 만큼 초과로 표시됩니다'));
+      if (v === null){                 /* 빈 입력 — 이 달에 따로 정한 한도를 지우고 기본 한도로 */
+        clearMonthLimit(card, mm); limitEdit = null; renderAll();
+        markSettingsDirty(shortCard(card) + ' ' + monthLabel(mm) + ' 한도');
+        toast(limitClearMsg(card, mm));
+        return;
+      }
+      setMonthLimit(card, v, fm, mm); limitEdit = null; renderAll();
+      markSettingsDirty(shortCard(card) + ' ' + monthLabel(mm) + ' 한도');
+      toast(shortCard(card) + ' ' + monthLabel(mm) + ' 한도 ' + (v ? won(v) : '0원') + (fm ? ' · ' + fm : '') +
+        (v ? '' : ' — 쓰는 만큼 초과로 표시됩니다'));
       return;
     }
   }
@@ -7806,14 +8015,24 @@ $('#cardCfgBody').addEventListener('change', ev=>{
     return;
   }
   if (act === 'limit'){
+    const m = limitActiveMonth();
     const raw = String(inp.value || '').replace(/[^0-9]/g, '');
-    const v = raw === '' ? null : Math.min(99999999, Math.round(+raw));
-    LIMITS[card] = v; setLimitFormula(card, ''); saveLimits(); limitEdit = null;
-    inp.value = v === null ? '' : fmt(v);
-    cardCfgTouch(shortCard(card) + ' 한도');
+    limitEdit = null;
+    if (raw === ''){                 /* 비우면 그 달 기본 한도로 */
+      clearMonthLimit(card, m);
+      const reSet = limitIsSet(card, m), reV = limitOf(card, m);
+      inp.value = (reSet && reV) ? fmt(reV) : '';
+      cardCfgTouch(shortCard(card) + ' ' + monthLabel(m) + ' 한도');
+      cardCfgRefreshRow(card);
+      toast(limitClearMsg(card, m));
+      return;
+    }
+    const v = Math.min(99999999, Math.round(+raw));
+    setMonthLimit(card, v, '', m);
+    inp.value = fmt(v);
+    cardCfgTouch(shortCard(card) + ' ' + monthLabel(m) + ' 한도');
     cardCfgRefreshRow(card);
-    toast(v === null ? shortCard(card) + ' 한도를 지웠습니다'
-      : shortCard(card) + ' 월 한도 ' + won(v) + (v ? '' : ' (0원 한도)'));
+    toast(shortCard(card) + ' ' + monthLabel(m) + ' 한도 ' + (v ? won(v) : '0원') + (v ? '' : ' (0원 한도)'));
     return;
   }
   if (act === 'benefit'){
@@ -8600,6 +8819,7 @@ function renderModal(){
   else if (modalTab === 'sync'){ body.innerHTML = syncTabHtml(); foot.innerHTML = syncFootHtml(); bindSyncTab(); }
   else if (modalTab === 'lock'){ body.innerHTML = lockTabHtml(); foot.innerHTML = lockFootHtml(); bindLockTab(); }
   else if (modalTab === 'screen'){ body.innerHTML = screenTabHtml(); foot.innerHTML = screenFootHtml(); bindScreenTab(); }
+  else if (modalTab === 'limitdef'){ body.innerHTML = limitDefTabHtml(); foot.innerHTML = limitDefFootHtml(); bindLimitDefTab(); }
   else { body.innerHTML = dataTabHtml(); foot.innerHTML = dataFootHtml(); bindDataTab(); }
 }
 
@@ -8632,6 +8852,63 @@ function bindScreenTab(){
   }
   const rs = $('#sczReset'); if (rs) rs.addEventListener('click', ()=> uiScaleApply(uiScaleDefault()));
   const done = $('#modalDone'); if (done) done.addEventListener('click', closeModal);
+}
+
+/* ---------- 카드별 기본 한도 탭 (2026-12-21) ----------
+   그 달에 따로 정한 한도가 없는 '새 달'이 쓰는 카드별 기본 한도입니다.
+   여기서 바꾼 값은 이 기기에 저장하고 settings.json 으로 다른 기기와 맞춥니다. */
+function limitDefTabHtml(){
+  const cards = limitCards();
+  const tm = limitActiveMonth();
+  const rows = cards.map(c=>{
+    const v = limitDefaultOf(c);
+    return '<label class="ldf-row" data-ldf-card="' + esc(c) + '">' +
+      '<span class="dot" style="background:' + cardColor(c) + '"></span>' +
+      '<span class="nm">' + esc(shortCard(c)) + '</span>' +
+      '<input type="text" inputmode="numeric" data-ldf-input value="' + fmt(v) + '" placeholder="0" aria-label="' + esc(shortCard(c)) + ' 기본 월 한도 (원)" title="새 달에 적용되는 월 한도(원) — 0이면 한도 미설정">' +
+      '<span class="u">원</span>' +
+    '</label>';
+  }).join('');
+  return '<p class="sec-desc">한 달에 따로 정한 한도가 없는 <b>새 달</b>에 자동으로 쓰는 카드별 기본 한도입니다. 지금 보고 있는 달(' + esc(monthLabel(tm) || '—') + ')처럼 이미 한도가 정해진 달은 그 달의 한도를 그대로 씁니다.</p>' +
+    '<div class="sec-title">카드별 기본 한도</div>' +
+    '<div class="ldf-list">' + (rows || '<div class="ccfg-empty">카드가 없습니다 — [💳 카드 설정]에서 카드를 먼저 추가해 주세요.</div>') + '</div>' +
+    '<p class="ldf-note">0원은 “한도 미설정”과 같습니다. 바꾼 뒤 [기본 한도 저장]을 누르면 새 달에 바로 적용됩니다. 이미 한도가 있는 달은 그 달에서 ✎로 따로 고칠 수 있습니다.</p>';
+}
+function limitDefFootHtml(){
+  return '<button class="btn ghost" id="ldfReset">처음 값으로</button>' +
+    '<button class="btn ghost" id="modalCancel4">닫기</button>' +
+    '<div class="spacer"></div>' +
+    '<button class="btn primary" id="btnSaveLimitDef">기본 한도 저장</button>';
+}
+function bindLimitDefTab(){
+  $$('#modalBody [data-ldf-input]').forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      const raw = String(inp.value || '').replace(/[^0-9]/g, '').slice(0, 9);
+      inp.value = raw ? fmt(+raw) : '';
+    });
+  });
+  const rs = $('#ldfReset');
+  if (rs) rs.addEventListener('click', ()=>{
+    $$('#modalBody [data-ldf-card]').forEach(row=>{
+      const c = row.dataset.ldfCard; const inp = row.querySelector('[data-ldf-input]');
+      if (inp) inp.value = fmt(Math.max(0, Math.round(+LIMIT_DEFAULTS[c] || 0)));
+    });
+    toast('처음 기본값을 채웠습니다 — [기본 한도 저장]을 눌러 적용하세요');
+  });
+  const sv = $('#btnSaveLimitDef');
+  if (sv) sv.addEventListener('click', ()=>{
+    const next = {};
+    $$('#modalBody [data-ldf-card]').forEach(row=>{
+      const c = row.dataset.ldfCard; const inp = row.querySelector('[data-ldf-input]');
+      const raw = String(inp ? inp.value : '').replace(/[^0-9]/g, '');
+      next[c] = raw === '' ? 0 : Math.min(99999999, Math.round(+raw));
+    });
+    LIMIT_DEF = next; saveLimits();
+    markSettingsDirty('카드별 기본 한도');
+    renderAll();
+    toast('카드별 기본 한도를 저장했습니다 — 새 달에 바로 적용됩니다');
+  });
+  const cl = $('#modalCancel4'); if (cl) cl.addEventListener('click', closeModal);
 }
 
 /* ---------- categories tab ---------- */
@@ -8916,7 +9193,7 @@ function bindDataTab(){
     toast('전체 ' + fmt(S.rows.length) + '건 CSV 저장');
   });
   $('#btnJsonSave').addEventListener('click', ()=>{
-    const data = {v:1, savedAt:new Date().toISOString(), mode:S.mode, rows:S.rows, categories:S.categories, rules:S.rules, dueDates:S.dueDates, limits:LIMITS, mileage:MILE,
+    const data = {v:1, savedAt:new Date().toISOString(), mode:S.mode, rows:S.rows, categories:S.categories, rules:S.rules, dueDates:S.dueDates, limits:LIMITS, limitFormula:LIMIT_FORMULA, limitsByMonth:LIMITS_M, limitFormulaByMonth:LIMITF_M, limitDefaults:limitDefaultsObj(), limitLegacyThrough:LIMIT_LEGACY_THROUGH, mileage:MILE,
       cards:CARD_PREF.slice(), cardColors:Object.assign({}, CARD_COLOR_OVR), cardBenefit:CARD_BEN, cardHidden:CARD_HIDDEN, cardAlias:CARD_ALIAS,
     accounts:BANK_ACCOUNTS.slice(), accColors:Object.assign({}, ACC_COLOR_OVR), accAlias:Object.assign({}, ACC_ALIAS), accHidden:Object.assign({}, ACC_HIDDEN)};
     download('카드가계부_백업_'+stamp()+'.json', JSON.stringify(data, null, 1), 'application/json');
@@ -8937,13 +9214,30 @@ function bindDataTab(){
           if (Array.isArray(p.rules)) S.rules = p.rules;
           if (p.dueDates) S.dueDates = p.dueDates;
           if (p.limits && typeof p.limits === 'object'){
-            LIMITS = {};
-            Object.keys(p.limits).forEach(c=>{
-              const raw = p.limits[c];
-              if (raw === null || raw === undefined || raw === ''){ LIMITS[c] = null; return; }
-              const v = Math.round(+raw);
-              if (Number.isFinite(v) && v >= 0) LIMITS[c] = v;      /* 0원 한도도 숫자 0으로 유지 */
-            });
+            LIMITS = limitNumMapNorm(p.limits);
+            if (p.limitFormula && typeof p.limitFormula === 'object'){
+              LIMIT_FORMULA = {};
+              Object.keys(p.limitFormula).forEach(c=>{
+                const v = String(p.limitFormula[c] == null ? '' : p.limitFormula[c]).trim();
+                if (isFormulaText(v)) LIMIT_FORMULA[c] = formulaText(v);
+              });
+            }
+            if (p.limitsByMonth && typeof p.limitsByMonth === 'object'){
+              LIMITS_M = limitMonthsNorm(p.limitsByMonth);
+              LIMITF_M = limitFormulaMonthsNorm(p.limitFormulaByMonth || {});
+              LIMIT_DEF = limitDefNorm(p.limitDefaults || {});
+              LIMIT_LEGACY_THROUGH = isMonthSel(String(p.limitLegacyThrough || '')) ? String(p.limitLegacyThrough) : AUTO_MONTH;
+            } else {
+              /* 예전 백업(전역 한도만 있음) — 그 한도를 이번 달까지의 예전 전역 한도로 보고 그대로 유지 */
+              LIMITS_M = {}; LIMITF_M = {}; LIMIT_DEF = limitDefNorm(p.limitDefaults || {});
+              if (!LIMIT_LEGACY_THROUGH) LIMIT_LEGACY_THROUGH = AUTO_MONTH;
+            }
+            saveLimits();
+          } else if (p.limitsByMonth && typeof p.limitsByMonth === 'object'){
+            LIMITS_M = limitMonthsNorm(p.limitsByMonth);
+            LIMITF_M = limitFormulaMonthsNorm(p.limitFormulaByMonth || {});
+            LIMIT_DEF = limitDefNorm(p.limitDefaults || {});
+            if (isMonthSel(String(p.limitLegacyThrough || ''))) LIMIT_LEGACY_THROUGH = String(p.limitLegacyThrough);
             saveLimits();
           }
           if (p.cards || p.cardBenefit || p.cardAlias){
@@ -8977,8 +9271,8 @@ function bindDataTab(){
   });
   $('#btnWipe').addEventListener('click', ()=>{
     askConfirm('저장된 자료를 지울까요?', '이 브라우저의 자동 저장(localStorage)과 화면 자료를 지우고 빈 가계부로 돌아갑니다. 카드별 한도도 함께 지워집니다. CSV 백업을 먼저 받아두세요.', '지우기', ()=>{
-      try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LIMIT_KEY); localStorage.removeItem(LIMITF_KEY); localStorage.removeItem(FB_CACHE_KEY); localStorage.removeItem(MILE_KEY); localStorage.removeItem(CARDCFG_KEY); localStorage.removeItem(ACCCFG_KEY); } catch(e){}
-      LIMITS = {}; LIMIT_FORMULA = {}; limitEdit = null; FB_AI = null; FB_AI_OFF = null;
+      try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LIMIT_KEY); localStorage.removeItem(LIMITF_KEY); localStorage.removeItem(LIMITS_M_KEY); localStorage.removeItem(LIMITFM_KEY); localStorage.removeItem(LIMITDEF_KEY); localStorage.removeItem(LIMITLEG_KEY); localStorage.removeItem(FB_CACHE_KEY); localStorage.removeItem(MILE_KEY); localStorage.removeItem(CARDCFG_KEY); localStorage.removeItem(ACCCFG_KEY); } catch(e){}
+      LIMITS = {}; LIMIT_FORMULA = {}; LIMITS_M = {}; LIMITF_M = {}; LIMIT_DEF = {}; LIMIT_LEGACY_THROUGH = ''; limitEdit = null; FB_AI = null; FB_AI_OFF = null;
       CARD_BEN = {}; CARD_COLOR_OVR = {}; CARD_HIDDEN = {}; CARD_ALIAS = {}; cardCfgSetList(['삼성카드','우리카드','KB국민카드','현대카드']);
       /* 계좌 설정도 처음 상태로 (2026-11-27) */
       ACC_COLOR_OVR = {}; ACC_ALIAS = {}; ACC_HIDDEN = {};
@@ -10219,7 +10513,10 @@ async function pushMonthPatch(g, month, ctx, payload){
 function settingsSnapshot(remoteJson){
   const colors = {}, cats = [];
   S.categories.forEach(c=>{ cats.push(c.name); if (c.color) colors[c.name] = c.color; });
-  const snap = {v:1, limits:Object.assign({}, LIMITS), limitFormula:Object.assign({}, LIMIT_FORMULA), mileageGoal:(MILE.goal != null ? MILE.goal : MILE_GOAL_DEFAULT),
+  const snap = {v:1, limits:Object.assign({}, LIMITS), limitFormula:Object.assign({}, LIMIT_FORMULA),
+                limitsByMonth:JSON.parse(JSON.stringify(LIMITS_M)), limitFormulaByMonth:JSON.parse(JSON.stringify(LIMITF_M)),
+                limitDefaults:limitDefaultsObj(), limitLegacyThrough:LIMIT_LEGACY_THROUGH || '',
+                mileageGoal:(MILE.goal != null ? MILE.goal : MILE_GOAL_DEFAULT),
                 cats:cats, colors:colors, rules:S.rules, dueDates:S.dueDates,
                 cards:CARD_PREF.slice(), cardColors:Object.assign({}, CARD_COLOR_OVR),
                 cardBenefit:JSON.parse(JSON.stringify(CARD_BEN)), cardHidden:Object.assign({}, CARD_HIDDEN),
@@ -10347,6 +10644,20 @@ function applyRemoteSettings(p){
     });
     LIMIT_FORMULA = nf; saveLimits(); changed++;
   }
+  /* 월별 한도·카드별 기본 한도 (2026-12-21) — 원격에 있는 칸만 받아 적용 */
+  if (p.limitLegacyThrough && isMonthSel(String(p.limitLegacyThrough)) && LIMIT_LEGACY_THROUGH !== String(p.limitLegacyThrough)){
+    LIMIT_LEGACY_THROUGH = String(p.limitLegacyThrough); changed++;
+  }
+  if (p.limitDefaults && typeof p.limitDefaults === 'object' && !Array.isArray(p.limitDefaults)){
+    LIMIT_DEF = limitDefNorm(p.limitDefaults); changed++;
+  }
+  if (p.limitsByMonth && typeof p.limitsByMonth === 'object' && !Array.isArray(p.limitsByMonth)){
+    LIMITS_M = limitMonthsNorm(p.limitsByMonth); changed++;
+  }
+  if (p.limitFormulaByMonth && typeof p.limitFormulaByMonth === 'object' && !Array.isArray(p.limitFormulaByMonth)){
+    LIMITF_M = limitFormulaMonthsNorm(p.limitFormulaByMonth); changed++;
+  }
+  if (changed) saveLimits();
   /* 카드 설정(목록·색·혜택·지운 카드) — 더 나중에 바꿔 쓴 쪽을 따릅니다 (2026-11-27) */
   if (remoteAt > localAt && (Array.isArray(p.cards) || p.cardColors || p.cardBenefit || p.cardHidden || p.cardAlias)){
     if (cardCfgApply({list: Array.isArray(p.cards) ? p.cards : null, colors: p.cardColors || null,
@@ -11034,7 +11345,7 @@ async function hardReloadFromServer(){
     try { localStorage.removeItem(OUTBOX_KEY); localStorage.removeItem(PUSHED_KEY); } catch(e){}
     S = blankState(); S.mode = 'mine';
     BANK = BANK_EMPTY();
-    LIMITS = {}; LIMIT_FORMULA = {};
+    LIMITS = {}; LIMIT_FORMULA = {}; LIMITS_M = {}; LIMITF_M = {}; LIMIT_DEF = {}; LIMIT_LEGACY_THROUGH = '';
     scEdit = null; bRowEdit = null; settleEdit = null; BSEL.clear(); SCSEL.clear();
     /* 저장소 자료를 병합 없이 그대로 — 카드(YYYY-MM.json)·은행(bank-YYYY-MM.json)·마일리지 */
     let bankFiles = 0;
@@ -19979,6 +20290,8 @@ function ibBind(){
   cardCfgLoad();   /* 카드 목록·색·혜택 설정 (2026-11-27) */
   planLoad();      /* 💼 월급 기준 지출계획 — 달과 상관없이 늘 같은 계획 (2026-12-02) */
   loadLimitFormula();
+  loadLimitMonthly();   /* 월별 한도·카드별 기본 한도 (2026-12-21) */
+  migrateLimitsMonthly();   /* 예전 전역 한도는 이번 달까지 그대로 쓰게 표시 */
   mileageLoad();
   loadAiConfig();
   loadSyncConfig();
