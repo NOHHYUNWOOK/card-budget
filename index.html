@@ -7758,7 +7758,7 @@ $('#limitGrid').addEventListener('keydown', ev=>{
 $('#btnCardCfg').addEventListener('click', cardCfgOpen);
 $('#cardCfgClose').addEventListener('click', cardCfgClose);
 $('#cardCfgDone').addEventListener('click', cardCfgClose);
-$('#cardCfgBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'cardCfgBackdrop') cardCfgClose(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거. 닫기는 ✕·완료 버튼으로만. */
 $('#cardCfgAdd').addEventListener('click', addCardCfg);
 $('#cardCfgBody').addEventListener('click', ev=>{
   const btn = ev.target.closest('[data-ccfg]');
@@ -7840,7 +7840,7 @@ $('#cardCfgBody').addEventListener('change', ev=>{
 $('#btnAccCfg').addEventListener('click', accCfgOpen);
 $('#accCfgClose').addEventListener('click', accCfgClose);
 $('#accCfgDone').addEventListener('click', accCfgClose);
-$('#accCfgBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'accCfgBackdrop') accCfgClose(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (계좌 설정). */
 $('#accCfgAdd').addEventListener('click', addAccCfg);
 $('#accCfgBody').addEventListener('click', ev=>{
   const btn = ev.target.closest('[data-accfg]');
@@ -8413,7 +8413,7 @@ $('#catSheetBody').addEventListener('keydown', ev=>{
   }
 });
 $('#catSheetClose').addEventListener('click', closeCatSheet);
-$('#catSheetBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'catSheetBackdrop') closeCatSheet(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (분류 선택 시트). */
 document.addEventListener('keydown', ev=>{
   if (ev.key === 'Escape' && $('#catSheetBackdrop').classList.contains('show')) closeCatSheet();
 });
@@ -8482,7 +8482,7 @@ function closeDialog(runCancel){
 }
 $('#dlgCancel').addEventListener('click', ()=> closeDialog(true));
 $('#dlgOk').addEventListener('click', ()=>{ const fn = dlgOnOk; closeDialog(false); if (fn) fn(); });
-$('#dialogBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'dialogBackdrop') closeDialog(true); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (확인·입력 대화상자). */
 
 /* 분류를 이름으로 찾거나 없으면 새로 만듭니다 (임의 텍스트 허용) */
 const CAT_PALETTE = ['#3b82f6','#f59e0b','#94a3b8','#10b981','#06b6d4','#8b5cf6','#f43f5e','#0ea5e9','#84cc16','#ec4899','#8b5e3c','#64748b'];
@@ -8584,7 +8584,7 @@ function openModal(tab){
 function closeModal(){ $('#modalBackdrop').classList.remove('show'); pendingImport = null; }
 $('#btnSettings').addEventListener('click', ()=> openModal('cat'));
 $('#modalClose').addEventListener('click', closeModal);
-$('#modalBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'modalBackdrop') closeModal(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (⚙ 설정 모달). */
 $('#modalTabs').addEventListener('click', ev=>{
   const b = ev.target.closest('button[data-tab]'); if(!b) return;
   modalTab = b.dataset.tab;
@@ -11863,7 +11863,7 @@ $('#btnRowAdd').addEventListener('click', openRowAdd);
 $('#rowAddClose').addEventListener('click', closeRowAdd);
 $('#rowAddCancel').addEventListener('click', closeRowAdd);
 $('#rowAddSave').addEventListener('click', saveRowAdd);
-$('#rowAddBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'rowAddBackdrop') closeRowAdd(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (카드 내역 직접 추가). */
 $('#rowAddBackdrop').addEventListener('keydown', ev=>{ if (ev.key === 'Escape'){ closeRowAdd(); } });
 $('#rowAddBody').addEventListener('input', ev=>{
   if (ev.target && ev.target.id === 'raAmount') rowAddCalcHint();
@@ -11882,7 +11882,7 @@ const btnCaptureEl = $('#btnCapture');
 if (btnCaptureEl) btnCaptureEl.addEventListener('click', ()=> openCapture(VIEW === 'card' ? 'card' : 'bank'));
 $('#btnCapture2').addEventListener('click', ()=> openCapture('card'));
 $('#capClose').addEventListener('click', closeCapture);
-$('#capBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'capBackdrop') closeCapture(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (캡처 분석). */
 $('#capFoot').addEventListener('click', ev=>{
   if (ev.target.closest('#capClose2')) closeCapture();
   else if (ev.target.closest('#capAdd')) capAddSelected();
@@ -16928,7 +16928,7 @@ function bankItemDir(v){
 $('#bankAddSave').addEventListener('click', ()=> saveBankRow());
 $('#bankAddClose').addEventListener('click', ()=> closeBankAdd());
 $('#bankAddCancel').addEventListener('click', ()=> closeBankAdd());
-$('#bankAddBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'bankAddBackdrop') closeBankAdd(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (현금·은행 내역 추가·편집). */
 $('#bankAddBody').addEventListener('input', ev=>{
   const t = ev.target;
   if (!bRowEdit || !t || !t.dataset || !t.dataset.bf) return;
@@ -17448,7 +17448,7 @@ $('#hlSheetBody').addEventListener('keydown', ev=>{
   else if (ev.key === 'Escape'){ ev.preventDefault(); closeHlSheet(); }
 });
 $('#hlSheetClose').addEventListener('click', closeHlSheet);
-$('#hlSheetBackdrop').addEventListener('click', ev=>{ if (ev.target.id === 'hlSheetBackdrop') closeHlSheet(); });
+/* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (하이라이트 시트). */
 window.addEventListener('keydown', ev=>{
   if (ev.key === 'Escape' && $('#hlSheetBackdrop').classList.contains('show')) closeHlSheet();
 });
@@ -18222,7 +18222,7 @@ function stkCfgChanged(){
 }
 function stkCfgBind(){
   const back = $('#stkCfgBackdrop'); if (!back) return;
-  back.addEventListener('click', ev => { if (ev.target === back) stkCfgClose(); });
+  /* (2026-12-21) 편집창 바깥(배경) 클릭으로 닫히지 않게 — 배경 클릭 닫기 핸들러 제거 (주식 설정). */
   $('#stkCfgClose').addEventListener('click', stkCfgClose);
   $('#stkCfgDone').addEventListener('click', stkCfgClose);
   $('#stkCfgAddAcc').addEventListener('click', () => {
