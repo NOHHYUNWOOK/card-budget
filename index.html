@@ -15323,6 +15323,206 @@ function bankSetItemActual(month, acc, item, target, dir, formula){
   d.updatedAt = nowIso();
   return delta;
 }
+
+/* ---------- 계좌 간 이체 자동 연동 (2026-12-23) ----------
+   계좌내역 고정 이체 행의 '실행' 금액을 한쪽에서 고치면(저장·엔터) 반대쪽 계좌의 짝 항목 실행에도
+   같은 금액이 자동으로 들어갑니다. (양방향)
+     ① 우리은행 '토스보내기'(fill: 모으기채우기 −) ↔ 토스 입출금 '우리받기'(recv: 우리받기 +)   mainFill ↔ tossRecv
+     ② 토스 입출금 '우리보내기'(send: 우리보내기 −) ↔ 우리은행 '토스받기'(take: 모으기꺼내기 +)   tossSend ↔ mainTake
+     ③ 토스 입출금 '모으기보내기'(fill: 모으기채우기 −) ↔ 토스 모으기 '채우기'(채우기 +)        tossFill ↔ saveFill
+     ④ 토스 모으기 '꺼내기_*' 항목 합(−) ↔ 토스 입출금 '모으기받기'(take: 모으기꺼내기 +)          saveOut ↔ tossTake
+   · 계좌 이름을 바꿔도 역할(MAIN_ACC·MOVE_ACCOUNTS·SAVE_ACC)을 따라가고, 모으기 이체 행의 바꾼
+     이름(moveNames)도 슬롯(key)으로 알아봅니다. 계좌별로 따로 봅니다 — 우리은행 모으기채우기와
+     토스 입출금 모으기채우기는 이름은 같아도 서로 다른 연동입니다.
+   · 반대쪽 계좌에 그 항목 거래가 한 줄뿐이면 그 줄 금액을, 여러 줄이면 기존 '실행 합계 직접 입력'
+     (bankSetItemActual)처럼 차액 조정 줄(memo '계좌내역에서 직접 입력')로 합계를 맞춥니다.
+   · ④의 꺼내기 합계 쪽으로 되돌아오는 연동은 '꺼내기_정산조정' 항목을 조정 줄로 씁니다.
+   · 연동으로 쓴 금액은 다시 연동을 부르지 않습니다(BANK_LINK_BUSY) — 루프·이중 반영 방지. */
+const BANK_LINK_OUT_PREFIX = '꺼내기_';
+const BANK_LINK_OUT_ADJ = '꺼내기_정산조정';
+const BANK_LINK_SAVE_FILL = '채우기';
+const BANK_LINK_PAIRS = {
+  mainFill: 'tossRecv', tossRecv: 'mainFill',
+  tossSend: 'mainTake', mainTake: 'tossSend',
+  tossFill: 'saveFill', saveFill: 'tossFill',
+  saveOut: 'tossTake', tossTake: 'saveOut'
+};
+let BANK_LINK_BUSY = 0;
+function bankLinkAccounts(){
+  const main = MAIN_ACC || '우리은행';
+  const toss = MOVE_ACCOUNTS.find(a=> a !== main) || '토스 입출금';
+  const save = SAVE_ACC || '토스 모으기';
+  return {main: main, toss: toss, save: save};
+}
+/* 그 계좌의 고정 이체 행 슬롯 key — 기본 항목 이름·기본 라벨·바꾼 이름 모두 */
+function bankLinkMoveKey(acc, item){
+  const s = String(item == null ? '' : item).replace(/\s+/g, '');
+  if (!s) return '';
+  const defs = moveDefsFor(acc);
+  for (let i = 0; i < defs.length; i++){
+    const d = defs[i];
+    if (d.item === s) return d.key;
+    if (String(d.label || '').replace(/\s+/g, '') === s) return d.key;
+    const cn = BANK.moveNames && BANK.moveNames[acc] && BANK.moveNames[acc][d.key];
+    if (cn && String(cn).replace(/\s+/g, '') === s) return d.key;
+  }
+  return '';
+}
+/* (계좌, 항목) → 연동 슬롯 key (연동 대상이 아니면 '') */
+function bankLinkSlotOf(acc, item){
+  const A = bankLinkAccounts();
+  const a = normBankAccount(acc) || String(acc || '').trim();
+  const it = String(item == null ? '' : item).trim();
+  if (!a || !it) return '';
+  if (a === A.main){
+    const k = bankLinkMoveKey(a, it);
+    return k === 'fill' ? 'mainFill' : (k === 'take' ? 'mainTake' : '');
+  }
+  if (a === A.toss){
+    const k = bankLinkMoveKey(a, it);
+    if (k === 'fill') return 'tossFill';
+    if (k === 'take') return 'tossTake';
+    if (k === 'send') return 'tossSend';
+    if (k === 'recv') return 'tossRecv';
+    return '';
+  }
+  if (a === A.save){
+    if (it === BANK_LINK_SAVE_FILL) return 'saveFill';
+    if (it.indexOf(BANK_LINK_OUT_PREFIX) === 0) return 'saveOut';
+  }
+  return '';
+}
+/* 슬롯 → {acc, item, dir, label, slot} */
+function bankLinkSlotInfo(slot){
+  const A = bankLinkAccounts();
+  const mv = (acc, key)=>{
+    const d = moveDefByKey(acc, key);
+    return d ? {acc: acc, slot: slot, item: d.item, dir: d.dir, label: bankMoveLabel(d.item, acc)} : null;
+  };
+  if (slot === 'mainFill') return mv(A.main, 'fill');
+  if (slot === 'mainTake') return mv(A.main, 'take');
+  if (slot === 'tossFill') return mv(A.toss, 'fill');
+  if (slot === 'tossTake') return mv(A.toss, 'take');
+  if (slot === 'tossSend') return mv(A.toss, 'send');
+  if (slot === 'tossRecv') return mv(A.toss, 'recv');
+  if (slot === 'saveFill') return {acc: A.save, slot: slot, item: BANK_LINK_SAVE_FILL, dir: 'in', label: BANK_LINK_SAVE_FILL};
+  if (slot === 'saveOut') return {acc: A.save, slot: slot, item: BANK_LINK_OUT_PREFIX, dir: 'out', label: '꺼내기 합계'};
+  return null;
+}
+/* 토스 모으기 '꺼내기_*' 항목 실행의 합 (부호 있는 값 — 보통 음수) */
+function bankLinkSaveOutSum(month){
+  const A = bankLinkAccounts();
+  let s = 0;
+  bankRowsAll(month).forEach(r=>{
+    if (r.account !== A.save) return;
+    if (String(r.item || '').indexOf(BANK_LINK_OUT_PREFIX) !== 0) return;
+    s += (+r.amount || 0);
+  });
+  return Math.round(s);
+}
+/* 슬롯의 지금 실행 금액 (절댓값) */
+function bankLinkSlotValue(month, slot){
+  const info = bankLinkSlotInfo(slot);
+  if (!info) return null;
+  if (slot === 'saveOut'){
+    const s = bankLinkSaveOutSum(month);
+    return {abs: Math.abs(s), signed: s};
+  }
+  const signed = Math.round(bankItemActual(month, info.acc, info.item));
+  return {abs: Math.abs(signed), signed: signed};
+}
+/* 토스 모으기 꺼내기 합계 쪽으로 되돌리는 연동 — '꺼내기_정산조정' 항목에서 차액만 조정 */
+function bankLinkWriteSaveOut(month, absVal){
+  const A = bankLinkAccounts();
+  if (!A.save) return false;
+  const d = ensureBankDoc(month);
+  const want = -Math.abs(Math.round(+absVal || 0));
+  const cur = bankLinkSaveOutSum(month);
+  const delta = want - cur;
+  if (!delta) return false;
+  const adj = d.rows.filter(r=> r.account === A.save && r.item === BANK_LINK_OUT_ADJ);
+  if (adj.length){
+    const r = adj[adj.length - 1];
+    const next = Math.round((+r.amount || 0) + delta);
+    if (!next){
+      const k = bankRowKey(r);
+      d.rows = d.rows.filter(x=> x !== r);
+      addBankTomb(k, month, r.id);
+    } else {
+      r.amount = next;
+      bankStamp(r);
+    }
+  } else {
+    const nr = {id: uid(), month: month, account: A.save, date: bankDateForMonth(month),
+      item: BANK_LINK_OUT_ADJ, name: BANK_LINK_OUT_ADJ + ' (정산 조정)', amount: delta, memo: SC_MEMO,
+      order: bankNewOrder(d), orderAt: nowIso(), createdAt: nowIso(), editedAt: nowIso()};
+    d.rows.push(nr);
+    clearBankTomb(bankRowKey(nr), nr.id);
+  }
+  d.updatedAt = nowIso();
+  return true;
+}
+/* 슬롯의 실행을 목표 금액(절댓값)으로 맞춤 — 바뀌었으면 true */
+function bankLinkWriteSlot(month, slot, absVal, formula){
+  const info = bankLinkSlotInfo(slot);
+  if (!info) return false;
+  const want = Math.max(0, Math.abs(Math.round(+absVal || 0)));
+  if (slot === 'saveOut') return bankLinkWriteSaveOut(month, want);
+  const before = Math.round(bankItemActual(month, info.acc, info.item));
+  const wantSigned = info.dir === 'in' ? want : -want;
+  if (before === wantSigned) return false;
+  bankSetItemActual(month, info.acc, info.item, want, info.dir, formula || '');
+  return Math.round(bankItemActual(month, info.acc, info.item)) !== before;
+}
+/* 한쪽 슬롯이 바뀌었을 때 짝 슬롯으로 전파 */
+function bankLinkPropagate(month, srcSlot, formula){
+  const dstSlot = BANK_LINK_PAIRS[srcSlot];
+  if (!dstSlot) return null;
+  const srcInfo = bankLinkSlotInfo(srcSlot);
+  const dstInfo = bankLinkSlotInfo(dstSlot);
+  if (!srcInfo || !dstInfo) return null;
+  const val = bankLinkSlotValue(month, srcSlot);
+  if (!val) return null;
+  const fm = (srcSlot === 'saveOut') ? '' : (formula || '');   /* 합계(꺼내기_*)는 한 수식으로 적을 수 없음 */
+  const changed = bankLinkWriteSlot(month, dstSlot, val.abs, fm);
+  return {acc: dstInfo.acc, slot: dstSlot, item: dstInfo.item, label: dstInfo.label, value: val.abs, changed: changed, srcSlot: srcSlot};
+}
+/* 사용자가 바꾼 (계좌, 항목) 목록을 보고 짝 슬롯으로 전파.
+   hints: {acc, item, formula} 또는 그 배열. 돌려줌: 반영 결과 배열 */
+function bankLinkAfterChange(month, hints, formula){
+  if (!month || BANK_LINK_BUSY) return [];
+  const list = Array.isArray(hints) ? hints : (hints ? [hints] : []);
+  const out = [];
+  const seen = {};
+  BANK_LINK_BUSY++;
+  try {
+    list.forEach(h=>{
+      if (!h) return;
+      const slot = bankLinkSlotOf(h.acc, h.item);
+      if (!slot || seen[slot]) return;
+      seen[slot] = 1;
+      const fm = (h.formula != null) ? h.formula : (formula || '');
+      let res = null;
+      try { res = bankLinkPropagate(month, slot, fm); } catch(e){ res = null; }
+      if (res) out.push(res);
+    });
+  } finally { BANK_LINK_BUSY--; }
+  return out;
+}
+/* 토스트에 덧붙일 짧은 안내 — 바뀐 짝 항목만 */
+function bankLinkNote(list){
+  if (!list || !list.length) return '';
+  const seen = {};
+  const parts = [];
+  list.forEach(x=>{
+    if (!x || !x.changed) return;
+    const k = x.acc + '|' + x.slot;
+    if (seen[k]) return; seen[k] = 1;
+    parts.push(x.acc + ' ' + x.label + ' ' + fmt(x.value) + '원');
+  });
+  return parts.length ? ' · ' + parts.join(', ') + '에도 자동 반영' : '';
+}
+
 function scDeleteItem(){
   const e = scEdit; if (!e || !e.item) return;
   const month = bankCurrentMonth();
@@ -15333,9 +15533,10 @@ function scDeleteItem(){
     (n ? '이 달의 거래 ' + n + '건과 ' : '') + '예산이 함께 지워지고, 다른 기기에서도 사라집니다.',
     '삭제', ()=>{
       const k = bankDeleteItem(month, acc, item);
+      const linkN = bankLinkAfterChange(month, {acc: acc, item: item});
       scEdit = null;
       bankSave(); renderAll(); markBankDirty(month, {label: acc + ' · ' + item + ' 항목', action: '삭제'});
-      toast(item + ' 항목을 지웠습니다' + (k ? ' · 거래 ' + k + '건' : ''));
+      toast(item + ' 항목을 지웠습니다' + (k ? ' · 거래 ' + k + '건' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
     });
 }
 /* 모으기 이체 고정 2행(모으기채우기·모으기꺼내기)도 + 항목으로 더한 항목처럼 지웁니다 (2026-11-25)
@@ -15355,9 +15556,10 @@ function scDeleteMove(){
     '삭제', ()=>{
       bankSetMoveHidden(month, acc, mv.key, true);
       const k = bankDeleteItem(month, acc, mv.item);
+      const linkN = bankLinkAfterChange(month, {acc: acc, item: mv.item});
       scEdit = null;
       bankSave(); renderAll(); markBankDirty(month, {label: acc + ' · ' + label, action: '삭제'});
-      toast(label + ' 행을 지웠습니다' + (k ? ' · 거래 ' + k + '건' : ''));
+      toast(label + ' 행을 지웠습니다' + (k ? ' · 거래 ' + k + '건' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
     });
 }
 function scSave(){
@@ -15413,9 +15615,10 @@ function scSave(){
         }
         bankSetMoveHidden(month, mAcc, mvBack.key, false);
         d2.updatedAt = nowIso();
+        const linkN = amtGiven ? bankLinkAfterChange(month, {acc: acc, item: mvBack.item, formula: amtFm}) : [];
         scEdit = null; bankSave(); renderAll(); markBankDirty(month, {label: acc + ' · ' + bankMoveLabel(mvBack.item, mAcc), action: '항목 추가'});
         toast(bankMoveLabel(mvBack.item, mAcc) + ' 행을 다시 보이게 했습니다' + (budGiven ? ' · 예산 ' + fmt(bud) + '원' : '') +
-          (amtGiven ? ' · 실행 ' + fmt(amt) + '원' : ''));
+          (amtGiven ? ' · 실행 ' + fmt(amt) + '원' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
         return;
       }
     }
@@ -15437,11 +15640,12 @@ function scSave(){
     }
     /* 금액이 아직 없어도(예산만) 구분·방향을 그 달 문서에 남깁니다 */
     if (isTr) bankSetTransfer(month, acc, name, dir);
+    const linkN = amtGiven ? bankLinkAfterChange(month, {acc: acc, item: name, formula: amtFm}) : [];
     d.updatedAt = nowIso();
     scEdit = null; bankSave(); renderAll(); markBankDirty(month, {label: acc + ' · ' + name, action: '항목 추가'});
     const tag = (isTr ? '계좌이동(' + (dir === 'in' ? '+ 입금' : '− 출금') + ') ' : '') + '항목 "' + name + '"';
     toast((budGiven ? '예산 ' + fmt(bud) + '원으로 ' : '') + tag + '을(를) 더했습니다' +
-      (isTr ? ' · 총 수입/지출 제외' : ''));
+      (isTr ? ' · 총 수입/지출 제외' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
     return;
   }
   if (e.field === 'name'){
@@ -15473,9 +15677,11 @@ function scSave(){
     if (nn === e.item){ scEdit = null; renderBankItems(); return; }
     const list = bankItemList(month, acc);
     if (list.in.indexOf(nn) >= 0 || list.out.indexOf(nn) >= 0){ toast('이미 있는 항목입니다'); return; }
+    const oldNm = e.item;
     const k = bankRenameItem(month, acc, e.item, nn);
+    const linkN = bankLinkAfterChange(month, [{acc: acc, item: oldNm}, {acc: acc, item: nn}]);
     scEdit = null; bankSave(); renderAll(); markBankDirty(month);
-    toast('항목 이름을 "' + nn + '"(으)로 바꿨습니다' + (k ? ' · 거래 ' + k + '건' : ''));
+    toast('항목 이름을 "' + nn + '"(으)로 바꿨습니다' + (k ? ' · 거래 ' + k + '건' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
     return;
   }
   const el = $('#scAmt');
@@ -15496,8 +15702,11 @@ function scSave(){
   const target = Math.abs(c.value);
   const dir = e.dir === 'in' ? 'in' : 'out';
   const delta = bankSetItemActual(month, acc, e.item, target, dir, fm);
+  /* 이체 연동 — 짝이 되는 반대쪽 계좌 항목의 실행도 맞춥니다 (2026-12-23) */
+  const linkN = bankLinkAfterChange(month, {acc: acc, item: e.item, formula: fm});
   scEdit = null; bankSave(); renderAll(); markBankDirty(month, {label: acc + ' · ' + e.item + ' 실행', action: '수정'});
-  toast(e.item + ' 실행을 ' + fmt(target) + '원으로 맞췄습니다' + (fm ? ' · ' + fm : '') + (delta ? ' · 차액 ' + (delta > 0 ? '+' : '−') + fmt(Math.abs(delta)) + '원을 조정 줄로 넣었습니다' : ''));
+  const dispAct = moveDefForItem(acc, e.item) ? bankMoveLabel(e.item, acc) : e.item;
+  toast(dispAct + ' 실행을 ' + fmt(target) + '원으로 맞췄습니다' + (fm ? ' · ' + fm : '') + (delta ? ' · 차액 ' + (delta > 0 ? '+' : '−') + fmt(Math.abs(delta)) + '원을 조정 줄로 넣었습니다' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
 }
 
 /* ---------------- 은행 상세 내역 ---------------- */
@@ -15741,10 +15950,11 @@ function bankAssignCat(item){
   else { delete row.kind; delete row.dir; }
   bankStamp(row);
   if (bankRowKey(row) !== oldKey){ addBankTomb(oldKey, month, row.id); clearBankTomb(bankRowKey(row)); }
+  const linkN = bankLinkAfterChange(month, [{acc: oldAcc, item: oldItem}, {acc: acc, item: to}], row.formula || '');
   d.updatedAt = nowIso();
   bankSave(); renderAll(); markBankDirty(month, {label: detailLine(row), action: '분류 변경 · ' + to});
   closeCatSheet();
-  toast('분류를 바꿨습니다 · ' + oldAcc + ' ' + oldItem + ' → ' + acc + ' ' + to);
+  toast('분류를 바꿨습니다 · ' + oldAcc + ' ' + oldItem + ' → ' + acc + ' ' + to + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
 }
 /* 상세 표의 분류 배지 — 계좌 · 항목 (모으기 이체는 그 계좌에서 부르는 이름으로) */
 function bankCatBtnHtml(r){
@@ -16719,6 +16929,7 @@ function capAddBank(){
   const month = CAP.month || capNowMonth();
   const doc = ensureBankDoc(month);
   let added = 0;
+  const linkHints = [];
   sel.forEach(it=>{
     const r = {id: uid(), month: month, account: normBankAccount(it.account) || it.account,
       date: it.date, item: String(it.item || '').trim() || bankAutoItem(it.merchant, it.note, it.amount),
@@ -16727,13 +16938,15 @@ function capAddBank(){
     doc.rows.push(r);
     doc.updatedAt = nowIso();
     clearBankTomb(bankRowKey(r), r.id);
+    linkHints.push({acc: r.account, item: r.item});
     added++;
   });
+  const linkN = bankLinkAfterChange(month, linkHints);
   bRowEdit = null;
   F.month = month; F.monthUser = true;
   bankSave(); renderAll(); markBankDirty(month, {label: added === 1 ? '현금 내역 1건' : added + '건', action: '캡처 추가'}); closeCapture();
   const dupN = CAP.results.filter(r=> r.dup && !r.on).length;
-  toast(added + '건을 ' + monthLabel(month) + ' 현금 내역에 추가했습니다' + (dupN ? ' · 중복 ' + dupN + '건 제외' : ''));
+  toast(added + '건을 ' + monthLabel(month) + ' 현금 내역에 추가했습니다' + (dupN ? ' · 중복 ' + dupN + '건 제외' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
 }
 function clearBankTomb(k, id){
   if ((!k && !id) || !Array.isArray(OUTBOX.bdeleted) || !OUTBOX.bdeleted.length) return;
@@ -17120,6 +17333,7 @@ function saveBankRow(){
     if (isTr){ r.kind = TRANSFER_KIND; r.dir = mdir; }
     else { delete r.kind; delete r.dir; }
   };
+  let oldAcc0 = '', oldItem0 = '';
   if (d.isNew){
     const nr = {id: uid(), month: month, account: account, date: date, item: item, name: name,
       amount: amount, memo: memo, order: bankNewOrder(doc), orderAt: nowIso(), createdAt: nowIso(), editedAt: nowIso()};
@@ -17130,6 +17344,7 @@ function saveBankRow(){
     const r = doc.rows.find(x=> x.id === d.id);
     if (!r){ bRowEdit = null; renderBank(); return; }
     const oldKey = bankRowKey(r);
+    oldAcc0 = r.account; oldItem0 = r.item;
     r.account = account; r.date = date; r.item = item; r.name = name; r.amount = amount; r.memo = memo;
     putFm(r); putKind(r);
     bankStamp(r);                        /* 이 줄을 나중에 고친 것으로 기록 — 동기화에서 옛 값이 되살아나지 않게 */
@@ -17138,13 +17353,18 @@ function saveBankRow(){
   /* 새 이름으로 계좌이동을 고르면 그 달 정산 요약에도 계좌이동 항목으로 등록 */
   if (isTr) bankSetTransfer(month, account, item, mdir);
   else if (regTr) bankSetTransfer(month, account, item, regTr.dir);
+  /* 이체 연동 — 이 줄이 연동 항목이면 반대쪽 계좌의 실행도 다시 맞춥니다 (2026-12-23) */
+  const linkHints = [];
+  if (!d.isNew) linkHints.push({acc: oldAcc0, item: oldItem0, formula: fm});
+  linkHints.push({acc: account, item: item, formula: fm});
+  const linkN = bankLinkAfterChange(month, linkHints);
   doc.updatedAt = nowIso();
   closeBankAdd();                      /* 저장하면 모달을 닫습니다 (2026-11-28) */
   bankSave(); renderAll();
   markBankDirty(month, {label: (date ? dMD(date) + ' ' : '') + name + ' · ' + fmt(Math.abs(amount)) + '원', action: d.isNew ? '추가' : '수정'});
   const shownDir = moveHit ? (moveSignedAmount(moveHit.item, calc.value) < 0 ? 'out' : 'in') : mdir;
   toast('저장했습니다' + (calc.error ? '' : ' · ' + (shownDir === 'in' ? '+' : '−') + fmt(Math.abs(calc.value)) + '원') +
-    (isTr ? ' · 계좌이동(총 수입/지출 제외)' : ''));
+    (isTr ? ' · 계좌이동(총 수입/지출 제외)' : '') + bankLinkNote(linkN), linkN.length ? 4200 : undefined);
 }
 function askBankDelete(ids){
   const month = bankCurrentMonth();
@@ -17155,13 +17375,14 @@ function askBankDelete(ids){
     rows.slice(0, 4).map(r=> (r.date ? dMD(r.date) + ' ' : '') + r.name + ' ' + fmt(r.amount) + '원').join('\n') +
     '\n지운 내역은 다른 기기에서도 함께 사라집니다.',
     '삭제', ()=>{
-      const n = deleteBankRows(ids);
-      toast(n + '건을 지웠습니다 · 다른 기기에서도 사라집니다');
+      const res = deleteBankRows(ids);
+      toast(res.n + '건을 지웠습니다 · 다른 기기에서도 사라집니다' + bankLinkNote(res.links), res.links && res.links.length ? 4200 : undefined);
     });
 }
 function deleteBankRows(ids){
   const set = new Set(ids || []);
   let n = 0;
+  const linkN = [];
   Object.keys(BANK.months).forEach(m=>{
     const d = BANK.months[m];
     const before = d.rows.length;
@@ -17175,12 +17396,14 @@ function deleteBankRows(ids){
       d.updatedAt = nowIso();
       markBankDirty(m, gone.length === 1 ? {label: detailLine(gone[0]), action: '삭제'}
         : {label: gone.length + '건 (' + String(gone[0].name || gone[0].item || '').trim() + ' 외)', action: '삭제'});
+      /* 이체 연동 — 지운 줄이 연동 항목이면 반대쪽 계좌의 실행도 다시 맞춥니다 (2026-12-23) */
+      bankLinkAfterChange(m, gone.map(r=> ({acc: r.account, item: r.item}))).forEach(x=> linkN.push(x));
     }
   });
   ids.forEach(id=> BSEL.delete(id));
   if (bRowEdit && set.has(bRowEdit.id)) bRowEdit = null;
   bankSave(); renderAll();
-  return n;
+  return {n: n, links: linkN};
 }
 $('#bankDetailCard').addEventListener('click', ev=>{
   const bcat = ev.target.closest('[data-bcat]');
