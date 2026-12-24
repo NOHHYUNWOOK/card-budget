@@ -730,6 +730,64 @@ function bankItemOf(account, name, dir){
   return '기타현금사용';
 }
 
+
+/* ---------- 계좌 간 이체 자동 연동 (2026-12-24) ----------
+   문자·알림(/ingest)으로 새 은행 거래가 들어왔을 때, 그 거래가 계좌 간 이체 고정 항목이면
+   반대쪽 계좌의 짝 항목에도 같은 금액의 대응 줄을 함께 넣습니다.
+     ① 우리은행 '모으기채우기'(−) ↔ 토스 입출금 '우리받기'(+)     mainFill ↔ tossRecv
+     ② 우리은행 '모으기꺼내기'(+) ↔ 토스 입출금 '우리보내기'(−)   mainTake ↔ tossSend
+   · Worker 가 만드는 은행 거래는 우리은행(토뱅·토스) 또는 토스 입출금(우리·내 토스뱅크) 쪽이라
+     위 두 쌍만 다룹니다. 나머지 두 쌍(토스 입출금 ↔ 토스 모으기)은 웹앱이 자료를 합칠 때 보정합니다.
+   · 대응 줄 비고는 '… 자동연동 (12/24 10:03)' — 'SMS자동전달'은 넣지 않습니다(다음 문자 때 원본으로
+     다시 보지 않게). 반대쪽 실행 합계가 이미 원본 쪽과 같으면(사용자가 기존 줄 수식으로 합쳐 둔 경우 등)
+     아무것도 넣지 않습니다. 삭제 표시(deleted)된 대응 줄은 되살리지 않습니다. */
+const BK_LINK_PAIRS = {mainFill: 'tossRecv', tossRecv: 'mainFill', mainTake: 'tossSend', tossSend: 'mainTake'};
+const BK_LINK_INFO = {
+  mainFill: {account: '우리은행', item: '모으기채우기', dir: 'out'},
+  mainTake: {account: '우리은행', item: '모으기꺼내기', dir: 'in'},
+  tossRecv: {account: '토스 입출금', item: '우리받기', dir: 'in'},
+  tossSend: {account: '토스 입출금', item: '우리보내기', dir: 'out'}
+};
+const BK_LINK_NAMES = {mainFill: '토스 모으기 채우기', mainTake: '노현욱', tossRecv: '노현욱 → 내 토스뱅크 통장', tossSend: '노현욱'};
+function bankLinkSlotKey(account, item){
+  const a = String(account || '').trim(), it = String(item || '').replace(/\s+/g, '');
+  if (a === '우리은행'){ if (it === '모으기채우기') return 'mainFill'; if (it === '모으기꺼내기') return 'mainTake'; }
+  if (a === '토스 입출금'){ if (it === '우리받기') return 'tossRecv'; if (it === '우리보내기') return 'tossSend'; }
+  return '';
+}
+function bankLinkSum(doc, slot){
+  const info = BK_LINK_INFO[slot];
+  if (!info) return 0;
+  return (Array.isArray(doc.rows) ? doc.rows : []).reduce((n, r)=>
+    (r && r.account === info.account && r.item === info.item) ? n + Math.round(+r.amount || 0) : n, 0);
+}
+/* 방금 넣은 줄(row)이 계좌 간 이체 항목이면 반대쪽 대응 줄을 만들어 doc.rows 에 더합니다 */
+function bankLinkCounterpart(doc, row){
+  const src = bankLinkSlotKey(row.account, row.item);
+  const dst = src && BK_LINK_PAIRS[src];
+  const info = dst && BK_LINK_INFO[dst];
+  if (!info) return null;
+  const amt = Math.abs(Math.round(+row.amount || 0));
+  if (!amt) return null;
+  const diff = Math.abs(bankLinkSum(doc, src)) - Math.abs(bankLinkSum(doc, dst));
+  if (diff <= 0) return null;              /* 반대쪽이 이미 같거나 더 큼 — 사용자가 맞춘 것으로 둠 */
+  const add = Math.min(amt, diff);
+  const md = String(row.date || '').slice(5).replace('-', '/');
+  const tm = (/(\d{1,2}:\d{2})/.exec(String(row.memo || '')) || [])[1] || '';
+  const t = nowIso();
+  const nr = {
+    id: rid(), month: row.month, account: info.account, date: row.date, item: info.item,
+    name: BK_LINK_NAMES[dst] || info.item,
+    amount: info.dir === 'in' ? add : -add,
+    memo: (row.account + ' → ' + info.account + ' 자동연동' + (md ? ' (' + md + (tm ? ' ' + tm : '') + ')' : '')).slice(0, 80),
+    highlight: '', createdAt: t, editedAt: t
+  };
+  if (isDupBank(doc.rows, nr)) return null;
+  if (bankTombstoned(doc, nr)) return null;
+  doc.rows.push(nr);
+  return nr;
+}
+
 /* ---------- 저장소(비공개) 읽기·쓰기 ---------- */
 function ghHeaders(env){
   return {
@@ -852,12 +910,15 @@ async function ingestWrite(env, p){
     const row = makeRow(p);
     doc.rows = rows;
     doc.rows.push(row);
+    /* 계좌 간 이체 항목이면 반대쪽 계좌에도 대응 줄을 함께 넣습니다 (2026-12-24) */
+    const linked = p.kind === 'bank' ? bankLinkCounterpart(doc, row) : null;
     doc.updatedAt = nowIso();
 
     const label = p.kind === 'card' ? (p.card + ' ' + p.merchant) : (p.account + ' ' + p.name);
-    const msg = '실시간 반영: ' + label + ' ' + fmtNum(Math.abs(p.amount)) + '원 (' + p.date + ' ' + p.time + ')';
+    const msg = '실시간 반영: ' + label + ' ' + fmtNum(Math.abs(p.amount)) + '원 (' + p.date + ' ' + p.time + ')' +
+      (linked ? ' · 계좌 간 연동 ' + linked.account + ' ' + fmtNum(Math.abs(linked.amount)) + '원' : '');
     const put = await ghPutFile(env, path, JSON.stringify(doc), cur ? cur.sha : null, msg.slice(0, 120));
-    if (put.ok) return {status: 200, body: {ok: true, added: 1, file: path, month: p.month, row: row, attempt: attempt + 1}};
+    if (put.ok) return {status: 200, body: {ok: true, added: 1, linked: linked || undefined, file: path, month: p.month, row: row, attempt: attempt + 1}};
     if (!put.conflict) return {status: 502, body: {ok: false, error: 'GitHub 저장 실패: ' + put.message, file: path, status: put.status}};
     lastErr = put.message;
   }
@@ -922,6 +983,7 @@ async function handleIngest(request, env){
       '　· 승인거절/이용정지 거절 문자 무시 (2026-12-05)',
       '　· 요금안내서·결제예정금액·이용대금명세서 등 결제 예정 안내는 건너뜀 (2026-12-16)',
       '우리은행 055*** · 토스뱅크 입출금 → data/bank-YYYY-MM.json',
+      '　· 계좌 간 이체(모으기채우기·모으기꺼내기·우리받기·우리보내기)는 반대쪽 계좌에도 대응 줄 자동 추가 (2026-12-24)',
       '중복·광고·제외계좌는 200 {ok:true, skipped:"..."} 로 조용히 넘어갑니다.'
     ].join('\n');
     return new Response(help, {status: 200, headers: Object.assign({'Content-Type': 'text/plain; charset=utf-8'}, corsHeaders(request))});

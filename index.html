@@ -10061,6 +10061,7 @@ function monthAutoPrune(m){
   return /^\d{4}-\d{2}$/.test(String(m || '')) && !monthHasPendingLocal(m);
 }
 let BANK_PRUNE_N = 0;      /* 이번 동기화에서 서버 기준으로 정리한 은행 줄 수 (안내 문구용) */
+let BANK_LINK_FIX_N = 0;   /* 이번 동기화에서 SMS 이체 자동연동으로 만든 대응 줄 수 (2026-12-24) */
 function tombSet(){ const s = new Set(); (OUTBOX.deleted || []).forEach(d=> s.add(d.k)); return s; }
 function addTomb(k, month){
   if (!k) return;
@@ -11241,6 +11242,7 @@ async function runSync(quiet){
     const stats = {added:0, updated:0, pruned:0};
     let bankFiles = 0;
     BANK_PRUNE_N = 0;
+    BANK_LINK_FIX_N = 0;
     payloads.forEach(p=>{
       if (isBankPayload(p)){ if (applyBankPayload(p)) bankFiles++; }
       else mergePayload(p, stats);
@@ -11290,7 +11292,7 @@ async function runSync(quiet){
     SYNC.lastSync = nowIso();
     const pruned = (stats.pruned || 0) + BANK_PRUNE_N;
     const fileTxt = payloads.length + '개 파일' + (FSYNC_STAT.downloaded ? ' (새로 ' + FSYNC_STAT.downloaded + ' · 캐시 ' + FSYNC_STAT.cached + ')' : ' · 모두 최신');
-    SYNC.lastMsg = (pushed ? '올림 ' + pushed + '건 · ' : '') + fileTxt + ' · 새로 ' + stats.added + '건 · 갱신 ' + stats.updated + '건' + (stats.removed ? ' · 삭제 ' + stats.removed + '건' : '') + (pruned ? ' · 정리 ' + pruned + '건' : '') + (setApplied ? ' · 설정 반영' : '');
+    SYNC.lastMsg = (pushed ? '올림 ' + pushed + '건 · ' : '') + fileTxt + ' · 새로 ' + stats.added + '건 · 갱신 ' + stats.updated + '건' + (stats.removed ? ' · 삭제 ' + stats.removed + '건' : '') + (pruned ? ' · 정리 ' + pruned + '건' : '') + (BANK_LINK_FIX_N ? ' · 이체 연동 ' + BANK_LINK_FIX_N + '건' : '') + (setApplied ? ' · 설정 반영' : '');
     saveSyncConfig(); saveState(); renderAll(); scheduleSyncTimer();
     syncing = false;
     if (uploadErr){
@@ -15538,6 +15540,93 @@ function bankLinkNote(list){
   return parts.length ? ' · ' + parts.join(', ') + '에도 자동 반영' : '';
 }
 
+/* ---------- 문자(SMS)로 들어온 계좌 간 이체의 자동 보정 (2026-12-24) ----------
+   Worker(/ingest)가 문자·알림으로 넣은 은행 거래는 앱을 거치지 않고 저장소 파일에 바로 들어가
+   입력할 때 도는 연동(bankLinkAfterChange)이 불리지 않습니다. 원격 자료를 합친 뒤
+   (applyBankPayload) 이 함수가 그런 줄(SMS자동전달 비고)을 찾아 반대쪽 계좌 항목에
+   같은 금액의 대응 줄을 만들어 맞춥니다.
+   · 두 쪽 실행 합계가 이미 같으면 아무것도 하지 않습니다 — 사용자가 수식(=200000+620000)으로
+     합쳐 둔 경우처럼 이미 맞는 것을 건드리지 않기 위해서입니다.
+   · 합계 차이가 큰 쪽의 SMS 줄(새것부터) 금액 합과 1원까지 같을 때만 그 줄들을 대응 줄로 만듭니다.
+     설명이 안 되는 차이는 손대지 않습니다.
+   · 대응 줄 비고는 '… 자동연동 (12/24 10:03)' — 'SMS자동전달'을 넣지 않아 다음 보정에서
+     원본으로 다시 보지 않습니다(루프 방지). 이미 있는/삭제 표시된 줄은 만들지 않습니다. */
+const BANK_LINK_SMS_MEMO = 'SMS자동전달';
+const BANK_LINK_AUTO_TAG = '자동연동';
+const BANK_LINK_MIRROR_NAME = {
+  mainFill: '토스 모으기 채우기', mainTake: '노현욱',
+  tossRecv: '노현욱 → 내 토스뱅크 통장', tossSend: '노현욱',
+  tossFill: '모으기보내기', saveFill: '채우기', tossTake: '모으기받기'
+};
+function bankLinkSlotRows(month, slot){
+  const info = bankLinkSlotInfo(slot);
+  if (!info) return [];
+  const rows = bankRowsAll(month);
+  if (slot === 'saveOut') return rows.filter(r=> r.account === info.acc && String(r.item || '').indexOf(BANK_LINK_OUT_PREFIX) === 0);
+  return rows.filter(r=> r.account === info.acc && r.item === info.item);
+}
+function bankLinkIsSmsOrigin(r){
+  const m = String((r && r.memo) || '');
+  return m.indexOf(BANK_LINK_SMS_MEMO) >= 0 && m.indexOf(BANK_LINK_AUTO_TAG) < 0;
+}
+/* 반대쪽 항목에 대응 줄 하나를 만듭니다 — 이미 있거나 삭제 표시된 줄이면 만들지 않음 */
+function bankLinkSmsMirrorRow(month, dstSlot, src){
+  const info = bankLinkSlotInfo(dstSlot);
+  if (!info || dstSlot === 'saveOut') return null;
+  const amt = Math.abs(Math.round(+src.amount || 0));
+  if (!amt) return null;
+  const d = ensureBankDoc(month);
+  const sign = info.dir === 'in' ? 1 : -1;
+  const date = String(src.date || '').slice(0, 10) || bankDateForMonth(month);
+  const md = date.slice(5).replace('-', '/');
+  const tm = (/(\d{1,2}:\d{2})/.exec(String(src.memo || '')) || [])[1] || '';
+  const r = {id: uid(), month: month, account: info.acc, date: date, item: info.item,
+    name: BANK_LINK_MIRROR_NAME[dstSlot] || info.item, amount: sign * amt,
+    memo: (src.account + ' → ' + info.acc + ' ' + BANK_LINK_AUTO_TAG + ' (' + md + (tm ? ' ' + tm : '') + ')').slice(0, 80),
+    highlight: '', createdAt: nowIso(), editedAt: nowIso()};
+  const k = bankRowKey(r);
+  if (bankTombSet().has(k) || bankTombIds().has(r.id)) return null;   /* 사용자가 지운 줄은 되살리지 않음 */
+  if (d.rows.some(x=> bankRowKey(x) === k)) return null;              /* 같은 줄이 이미 있으면 두 번 넣지 않음 */
+  d.rows.push(r); d.updatedAt = nowIso();
+  return r;
+}
+/* 원격 병합 뒤 호출 — SMS로 들어와 짝이 빠진 계좌 간 이체를 반대쪽에 맞춥니다 */
+function bankLinkSmsRepair(month){
+  const out = {added: 0, slots: []};
+  if (!month || BANK_LINK_BUSY) return out;
+  const d = BANK.months[month];
+  if (!d || !Array.isArray(d.rows)) return out;
+  const pairs = [['mainFill', 'tossRecv'], ['tossSend', 'mainTake'], ['tossFill', 'saveFill'], ['saveOut', 'tossTake']];
+  BANK_LINK_BUSY++;
+  try {
+    pairs.forEach(pr=>{
+      const va = bankLinkSlotValue(month, pr[0]), vb = bankLinkSlotValue(month, pr[1]);
+      if (!va || !vb || va.abs === vb.abs) return;
+      const big = va.abs > vb.abs ? pr[0] : pr[1], small = va.abs > vb.abs ? pr[1] : pr[0];
+      const diff = Math.abs(va.abs - vb.abs);
+      const sms = bankLinkSlotRows(month, big).filter(bankLinkIsSmsOrigin).slice()
+        .sort((x, y)=> (Date.parse(y.editedAt || y.createdAt || '') || 0) - (Date.parse(x.editedAt || x.createdAt || '') || 0));
+      let sum = 0; const pick = [];
+      for (let i = 0; i < sms.length; i++){
+        const a = Math.abs(Math.round(+sms[i].amount || 0));
+        if (!a) continue;
+        sum += a; pick.push(sms[i]);
+        if (sum >= diff) break;
+      }
+      if (sum !== diff) return;               /* 차이를 SMS 줄로 설명할 수 없으면 손대지 않음 */
+      if (small === 'saveOut'){
+        /* 꺼내기 합계 쪽은 기존처럼 '꺼내기_정산조정' 줄로 차액만 (bankLinkWriteSaveOut) */
+        if (bankLinkWriteSaveOut(month, Math.max(va.abs, vb.abs))){ out.added += pick.length; out.slots.push('saveOut'); }
+        return;
+      }
+      let n = 0;
+      pick.forEach(src=>{ if (bankLinkSmsMirrorRow(month, small, src)) n++; });
+      if (n){ out.added += n; out.slots.push(small); }
+    });
+  } finally { BANK_LINK_BUSY--; }
+  return out;
+}
+
 function scDeleteItem(){
   const e = scEdit; if (!e || !e.item) return;
   const month = bankCurrentMonth();
@@ -16894,7 +16983,12 @@ function applyBankPayload(p){
   }
   if (remoteAt > localAt) doc.updatedAt = p.updatedAt;
   if (migrateBankNames(doc)) changed++;      /* 원격에 남은 옛 이름을 이월금으로 */
+  /* 문자(SMS)로 들어와 반대쪽 짝이 없는 계좌 간 이체 줄을 자동으로 맞춥니다 (2026-12-24) */
+  let linkFix = null;
+  try { linkFix = bankLinkSmsRepair(month); } catch(e){ linkFix = null; }
+  if (linkFix && linkFix.added){ changed += linkFix.added; BANK_LINK_FIX_N += linkFix.added; }
   if (changed){ bankSave(); }
+  if (linkFix && linkFix.added) markBankDirty(month, {label: '계좌 간 이체 자동연동 ' + linkFix.added + '건', action: '자동 보정'});
   return changed > 0;
 }
 
