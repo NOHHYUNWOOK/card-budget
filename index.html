@@ -15212,12 +15212,27 @@ function bankRenameItem(month, acc, oldName, newName){
     if (bankRowKey(r) !== oldK) addBankTomb(oldK, month, r.id);
     n++;
   });
+  /* 예산 이름 변경 (2026-12-24 수정)
+     · 옛 이름은 키를 지우지 않고 null(삭제 표시)로 남깁니다 — 키만 지우면 동기화 병합에서
+       원격의 옛 키가 '이 기기에 없는 항목'으로 다시 들어와 예산이 두 줄로 잡혔습니다.
+     · 옛 이름·새 이름의 budgetAt 을 지금 시각으로 올립니다 — 예전에는 옛 budgetAt 을 그대로
+       옮겨서 병합에서 새 이름이 옛 시각으로 밀렸습니다. */
+  const renameAt = nowIso();
   const b = d.budgets[acc];
-  if (b && Object.prototype.hasOwnProperty.call(b, oldName)){ b[newName] = b[oldName]; delete b[oldName]; }
+  if (b && Object.prototype.hasOwnProperty.call(b, oldName)){
+    if (b[oldName] != null) b[newName] = b[oldName];
+    else if (!Object.prototype.hasOwnProperty.call(b, newName)) b[newName] = null;
+    b[oldName] = null;
+    if (!d.budgetAt || typeof d.budgetAt !== 'object') d.budgetAt = {};
+    if (!d.budgetAt[acc] || typeof d.budgetAt[acc] !== 'object') d.budgetAt[acc] = {};
+    d.budgetAt[acc][oldName] = renameAt;
+    d.budgetAt[acc][newName] = renameAt;
+  } else if (d.budgetAt && d.budgetAt[acc] && Object.prototype.hasOwnProperty.call(d.budgetAt[acc], oldName)){
+    d.budgetAt[acc][newName] = renameAt;
+    delete d.budgetAt[acc][oldName];
+  }
   const bf = d.budgetFormula && d.budgetFormula[acc];
   if (bf && Object.prototype.hasOwnProperty.call(bf, oldName)){ bf[newName] = bf[oldName]; delete bf[oldName]; }   /* 수식 원문도 함께 */
-  const ba = d.budgetAt && d.budgetAt[acc];
-  if (ba && Object.prototype.hasOwnProperty.call(ba, oldName)){ ba[newName] = ba[oldName]; delete ba[oldName]; }
   /* 분류 ＋ 추가 로 정해 둔 수입/지출 방향도 이름을 따라 옮깁니다 (2026-12-01) */
   const idr = d.itemDir && d.itemDir[acc];
   if (idr && Object.prototype.hasOwnProperty.call(idr, oldName)){ idr[newName] = idr[oldName]; delete idr[oldName]; }
@@ -16540,7 +16555,10 @@ function bankMonthPayload(month, remoteJson){
       const hasL = Object.prototype.hasOwnProperty.call(lm, it);
       const hasR = Object.prototype.hasOwnProperty.call(rm, it);
       const lt = Date.parse(la[it] || '') || 0, rt = Date.parse(ra[it] || '') || 0;
-      if (hasL && (!hasR || lt >= rt)){ m[it] = lm[it]; if (la[it]) at[it] = la[it]; }
+      const lNull = hasL && lm[it] == null, rNull = hasR && rm[it] == null;
+      /* 같은 시각이면 삭제 표시(null)가 이깁니다 — 옛 이름의 예산이 되살아나지 않게 (2026-12-24) */
+      const localWins = hasL && (!hasR || lt > rt || (lt === rt && (lNull || !rNull)));
+      if (localWins){ m[it] = lm[it]; if (la[it]) at[it] = la[it]; }
       else if (hasR){ m[it] = rm[it]; if (ra[it]) at[it] = ra[it]; pick[it] = true; }
     });
     if (Object.keys(m).length) outBud[a] = m;
@@ -16556,7 +16574,10 @@ function bankMonthPayload(month, remoteJson){
     const rm = (rBF[a] && typeof rBF[a] === 'object') ? rBF[a] : {};
     const pick = fromRemote[a] || {};
     const m = {};
+    const ob = outBud[a] || {};
     new Set(Object.keys(lm).concat(Object.keys(rm))).forEach(it=>{
+      /* 예산이 삭제 표시(null)로 남은 옛 이름의 수식은 되살리지 않습니다 (2026-12-24) */
+      if (Object.prototype.hasOwnProperty.call(ob, it) && ob[it] == null) return;
       const v = pick[it] ? rm[it] : (Object.prototype.hasOwnProperty.call(lm, it) ? lm[it] : rm[it]);
       if (v != null && String(v).trim()) m[it] = String(v);
     });
@@ -16569,7 +16590,10 @@ function bankMonthPayload(month, remoteJson){
     const lm = (lID[a] && typeof lID[a] === 'object') ? lID[a] : {};
     const rm = (rID[a] && typeof rID[a] === 'object') ? rID[a] : {};
     const m = {};
+    const ob = outBud[a] || {};
     new Set(Object.keys(lm).concat(Object.keys(rm))).forEach(it=>{
+      /* 예산 이름이 바뀌어 삭제 표시(null)로 남은 옛 이름의 방향은 되살리지 않습니다 (2026-12-24) */
+      if (Object.prototype.hasOwnProperty.call(ob, it) && ob[it] == null) return;
       const v = lm[it] || rm[it];
       if ((v === 'in' || v === 'out') && String(it).trim()) m[it] = v;
     });
@@ -16720,7 +16744,9 @@ function applyBankPayload(p){
       Object.keys(rp).forEach(it=>{
         const hasLocal = Object.prototype.hasOwnProperty.call(doc.budgets[a], it);
         const rt = Date.parse(rap[it] || '') || 0, lt = Date.parse(doc.budgetAt[a][it] || '') || 0;
-        if (!hasLocal || rt > lt){
+        const rNull = rp[it] == null, lNull = hasLocal && doc.budgets[a][it] == null;
+        /* 더 나중 값만 받되, 같은 시각이면 삭제 표시(null)가 이깁니다 — 옛 이름 예산 부활 방지 (2026-12-24) */
+        if (!hasLocal || rt > lt || (rt === lt && rNull && !lNull)){
           if (doc.budgets[a][it] !== rp[it]){ doc.budgets[a][it] = rp[it]; changed++; }
           if (rap[it]) doc.budgetAt[a][it] = rap[it];
         }
@@ -16741,7 +16767,10 @@ function applyBankPayload(p){
     if (!doc.transfer || typeof doc.transfer !== 'object' || Array.isArray(doc.transfer)) doc.transfer = {};
     Object.keys(clean).forEach(a=>{
       if (!doc.transfer[a] || typeof doc.transfer[a] !== 'object' || Array.isArray(doc.transfer[a])) doc.transfer[a] = {};
+      const bm = doc.budgets[a] || {};
       Object.keys(clean[a]).forEach(it=>{
+        /* 예산이 삭제 표시(null)로 남은 옛 이름의 방향은 되살리지 않습니다 (2026-12-24) */
+        if (Object.prototype.hasOwnProperty.call(bm, it) && bm[it] == null) return;
         /* 같은 이름은 원격 값을 따르고, 이 기기에만 있는 이름은 지우지 않습니다(기기 간 합치기) */
         if (doc.transfer[a][it] !== clean[a][it]){ doc.transfer[a][it] = clean[a][it]; changed++; }
       });
@@ -16754,7 +16783,10 @@ function applyBankPayload(p){
       const rp = p.itemDir[a];
       if (!rp || typeof rp !== 'object' || Array.isArray(rp)) return;
       if (!doc.itemDir[a] || typeof doc.itemDir[a] !== 'object' || Array.isArray(doc.itemDir[a])) doc.itemDir[a] = {};
+      const bm = doc.budgets[a] || {};
       Object.keys(rp).forEach(it=>{
+        /* 예산이 삭제 표시(null)로 남은 옛 이름의 방향은 되살리지 않습니다 (2026-12-24) */
+        if (Object.prototype.hasOwnProperty.call(bm, it) && bm[it] == null) return;
         const v = rp[it];
         if ((v === 'in' || v === 'out') && doc.itemDir[a][it] !== v){ doc.itemDir[a][it] = v; changed++; }
       });
@@ -16774,6 +16806,19 @@ function applyBankPayload(p){
       });
     }
   });
+  /* 예산이 삭제 표시(null)로 남은 옛 이름의 수식 원문은 지웁니다 — 옛 이름 부활 방지 (2026-12-24) */
+  if (doc.budgetFormula && typeof doc.budgetFormula === 'object' && doc.budgets && typeof doc.budgets === 'object'){
+    Object.keys(doc.budgetFormula).forEach(a=>{
+      const fm = doc.budgetFormula[a], bm = doc.budgets[a];
+      if (!fm || typeof fm !== 'object' || !bm || typeof bm !== 'object') return;
+      Object.keys(fm).forEach(it=>{
+        if (Object.prototype.hasOwnProperty.call(bm, it) && bm[it] == null && fm[it] != null){
+          delete fm[it]; changed++;
+        }
+      });
+      if (!Object.keys(fm).length) delete doc.budgetFormula[a];
+    });
+  }
   if (p.map && typeof p.map === 'object' && (!doc.map || remoteAt > localAt)) doc.map = p.map;
   /* 모으기 이체 2행의 바꾼 이름 — 계좌마다 더 나중에 고친 쪽을 따릅니다 */
   if (p.moveNames && typeof p.moveNames === 'object' && !Array.isArray(p.moveNames)){
